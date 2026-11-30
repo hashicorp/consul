@@ -6,6 +6,7 @@ package set
 import (
 	"flag"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/consul/api"
@@ -72,8 +73,32 @@ func (c *cmd) init() {
 	c.help = flags.Usage(help, c.flags)
 }
 
+func normalizeBoolArgs(fs *flag.FlagSet, args []string) []string {
+	normalized := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		normalized = append(normalized, arg)
+		if !strings.HasPrefix(arg, "-") || strings.Contains(arg, "=") {
+			continue
+		}
+		f := fs.Lookup(strings.TrimLeft(arg, "-"))
+		if f == nil {
+			continue
+		}
+		boolFlag, ok := f.Value.(interface{ IsBoolFlag() bool })
+		if !ok || !boolFlag.IsBoolFlag() {
+			continue
+		}
+		if i+1 < len(args) && (args[i+1] == "true" || args[i+1] == "false") {
+			normalized[len(normalized)-1] = arg + "=" + args[i+1]
+			i++
+		}
+	}
+	return normalized
+}
+
 func (c *cmd) Run(args []string) int {
-	if err := c.flags.Parse(args); err != nil {
+	if err := c.flags.Parse(normalizeBoolArgs(c.flags, args)); err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
