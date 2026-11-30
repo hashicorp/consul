@@ -1,0 +1,188 @@
+# E2E coverage
+
+Which Consul UI routes and flows have end-to-end coverage, in this package and
+in the legacy suite at `ui/packages/consul-ui/e2e-tests/`, plus what has to be
+ported before the legacy suite is removed.
+
+Keep this file current: update it in the same change that adds, removes or
+changes a spec or scenario.
+
+Last full review: 2026-11-30.
+
+## Inputs
+
+- **This package**: 15 spec files, 52 tests (45 run on CE), 13 scenarios. Five scenarios have
+  no specs yet: `admin-partitions`, `intentions-enterprise`, `kv`, `namespaces`,
+  `terminating-gateway`.
+- **Legacy `e2e-tests/`**: 18 spec files, 81 declared tests. 5 are TODO stubs
+  with no body, 2 are skipped, and 3 files (ACL policies, roles, auth methods)
+  are empty. It runs against the HashiCups environment from the private
+  `hashicorp/consul-ui-testing` repo (two peered clusters, HashiCups services
+  with sidecars, intentions, resolvers). That repo is a manual-testing
+  environment, not a test suite; its CI jobs are disabled.
+- **HDS migration**: every route below was changed by the Helios migration,
+  either in its route template or in a component it renders, as was the app
+  shell (AppFrame, side nav, selectors, tooltips, badges, tabs). Main PRs:
+  #23911 and its regression fix #23924, with earlier component swaps in
+  #22513, #22687, #23289, #23364, #23441, #23450 and #23461, and the tab panel
+  change in #24013. So no route is exempt from re-coverage.
+
+## Matrix
+
+Legend: ✅ covered, ◐ partly covered (see notes), — not covered. Counts are
+tests. Routes are relative to `/ui/:dc`.
+
+### Overview
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/overview/server-status` | — | ✅ 5 | both | Legacy: page loads, server list, click through to a node and back, two servers. Fault tolerance test is skipped. |
+| `/overview/catalog-health` | — | — | both | |
+| `/overview/license` | — | ◐ 2 | ENT | Legacy skips when the tab is absent. |
+
+### Services
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/services` | — | ◐ 1 | both | Legacy asserts HashiCups service names only. |
+| `/services/:name/instances` | ◐ | ✅ | both | This package passes through it; nothing asserts the list. |
+| `/services/:name/intentions` (list, create, edit) | — | — | both | |
+| `/services/:name/topology` | — | ✅ | both | Legacy: HashiCups upstream graph. |
+| `/services/:name/services` (linked services) | — | — | both | `terminating-gateway` scenario exists, no specs. |
+| `/services/:name/upstreams` (ingress) | ✅ 5 | — | both | |
+| `/services/:name/routing` | — | — | both | |
+| `/services/:name/tags` | — | — | both | |
+| `/routing-config/:name` | — | — | both | |
+| Instance `/health-checks` | ◐ | ◐ | both | Both only check the page and its tabs render. |
+| Instance `/upstreams` | ✅ 3 | ◐ | both | Includes socket-path and cross-DC upstreams. |
+| Instance `/exposed-paths` | ✅ 1 | — | both | |
+| Instance `/addresses` | ✅ 2 | — | both | "(default)" marker test is `fixme`: the UI never renders it. |
+| Instance `/metadata` | — | — | both | |
+| Proxy tab visibility, transparent proxy | ✅ 3 | — | both | |
+
+### Nodes
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/nodes` | ✅ 4 | ◐ | both | |
+| `/nodes/:name/health-checks` | — | ✅ | both | Legacy: one test walks all node tabs. |
+| `/nodes/:name/service-instances` | — | ✅ | both | |
+| `/nodes/:name/round-trip-time` | — | — | both | |
+| `/nodes/:name/metadata` | — | ✅ | both | |
+| `/nodes/:name/lock-sessions` | ✅ 3 | ◐ | both | |
+
+### Peers
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/peers` | ✅ 4 | ✅ 3 | both | This package: Active and Pending badges, service counts. |
+| Add peer connection (generate and establish token) | — | ◐ 3 | both | Legacy opens the modal and checks its tabs and fields; the UI establish/delete test is skipped. |
+| `/peers/:name/imported-services` | ✅ | ✅ | both | |
+| `/peers/:name/exported-services` | ✅ | ✅ | both | |
+| `/peers/:name/addresses` | ✅ | — | both | |
+
+### Intentions
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/intentions` | ✅ 5 | ✅ 2 | both | This package: action badges, wildcard source, permissions count, search. |
+| `/intentions/create` | ✅ 1 | ✅ 7 | both | Legacy also covers required fields, Deny, wildcard source and destination, cancel. |
+| `/intentions/:id` (edit) | ✅ 1 | ✅ 4 | both | Legacy covers opening from the list, Allow ↔ Deny and cancel. |
+| Delete | ✅ 1 | ✅ 1 | both | |
+| Layer 7 permissions | ✅ 3 | — | both | |
+| Cross-namespace and cross-partition | — | — | ENT | `intentions-enterprise` scenario exists, no specs. |
+
+### Key/Value
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/kv`, folders, create, edit, delete | — | ✅ 16 | both | `kv` scenario exists, no specs. |
+
+### Access controls
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/acls/policies` (list, create, edit) | — | ◐ 1 | both | Legacy: one policy → role → token workflow. |
+| `/acls/roles` (list, create, edit) | — | ◐ 1 | both | Same workflow. |
+| `/acls/tokens` (list, create, edit, delete) | — | ✅ 5 | both | |
+| Restricted token hides actions | — | ✅ 1 | both | Only legacy test of permission-driven UI. |
+| `/acls/auth-methods` | ✅ 3 | — | ENT | Sort and search. |
+| `/acls/auth-methods/:id` (method, binding rules) | ✅ 3 | — | ENT | |
+| `/acls/auth-methods/:id/nspace-rules` | — | — | ENT | |
+| OIDC login (SSO) | ✅ 1 | — | ENT | Real Dex round trip. |
+
+### Admin partitions and namespaces (Enterprise)
+
+| Route | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| `/partitions` (list, edit, search) | — | ✅ 10 | ENT | Legacy uses the `default` partition only. `admin-partitions` scenario exists, no specs. |
+| `/namespaces` (list, create, edit, delete) | — | ✅ 12 | ENT | Includes create with role and policy. `namespaces` scenario exists, no specs. |
+
+### App-wide flows
+
+| Flow | This package | Legacy | Edition | Notes |
+|---|---|---|---|---|
+| Token login and logout | ◐ | ◐ | both | Both log in as setup; neither asserts the flow. |
+| Datacenter switcher | — | — | both | |
+| Partition and namespace selectors | — | ✅ 2 | ENT | |
+| `/settings` | — | — | both | |
+| Not found and error pages | — | — | both | |
+| Live updates (blocking queries) | — | — | both | Legacy test is a stub. |
+| Cross-datacenter views | ◐ | — | both | Cross-DC upstream only. Legacy tests are stubs. |
+
+## Port before removing the legacy suite
+
+Legacy coverage that this package doesn't have yet, and where it should go:
+
+1. **KV CRUD** (16 tests): to the `kv` scenario.
+2. **ACL tokens CRUD and the restricted-token check** (6 tests), plus policy
+   and role create/edit: needs an ACL-enabled scenario. Only `auth-methods`
+   and `namespaces` enable ACLs today.
+3. **Namespaces** (12 tests): to the `namespaces` scenario.
+4. **Admin partitions** (10 tests): to the `admin-partitions` scenario, with
+   seeded partitions instead of `default` only.
+5. **Services list, instances and topology** (1 test, HashiCups graph): needs a
+   scenario with a Connect service graph.
+6. **Node detail tabs**, health checks, service instances, metadata (1 test):
+   extend the `nodes` scenario.
+7. **Overview server status and license** (7 tests): needs a scenario; license
+   is Enterprise.
+8. **Intentions form cases** (required fields, Deny, wildcard destination,
+   cancel create and edit, Allow ↔ Deny): add to the `intentions` specs.
+9. **Add peer connection modal** (3 tests): add to the `peering` specs.
+
+Don't port the 5 TODO stubs or the 3 empty files. The two skipped legacy tests
+(server fault tolerance; establish and delete a peer through the UI) are gaps,
+listed below.
+
+## Gaps in both suites
+
+- Services: intentions tab, routing tab and `/routing-config`, tags, instance
+  metadata, linked services (terminating gateway).
+- Nodes: round-trip time.
+- Overview: catalog health, server fault tolerance.
+- Enterprise: cross-namespace and cross-partition intentions, auth method
+  namespace rules.
+- App-wide: token login and logout as a test, datacenter switcher, settings,
+  not found and error pages, live updates, establishing a peering through the
+  UI.
+
+## Selectors
+
+What the legacy suite shows, and what to use instead:
+
+- Legacy specs lean on component CSS (`.consul-token-list__name a`,
+  `.consul-intention-action-badge`, `.peerings-badge__text`,
+  `.consul-node-table tbody tr`), element ids (`#confirm-modal`) and bare tags
+  (`tr`, `dt`). The HDS migration renamed or removed most of these, and they
+  break again on the next restyle.
+- Use `data-test-*` attributes first. Tabs carry
+  `data-test-tab="tab_<slug>"`. Production builds strip them, so CI builds the
+  UI with `KEEP_TEST_SELECTORS=1`.
+- When an element has no hook, use role and accessible name
+  (`getByRole('button', { name: 'Save' })`). If neither is stable, add a
+  `data-test-*` attribute in consul-ui in the same PR.
+- Match text only for seeded values. Avoid `nth()` and `first()` unless the
+  order is seeded, and avoid `networkidle` waits; wait for an element instead.
+
+[adding-a-test.md](adding-a-test.md) has the full selector rules.

@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: add scenario-based Playwright end-to-end tests that run against the UI built into the Consul binary, and run them on UI pull requests
+```
