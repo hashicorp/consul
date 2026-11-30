@@ -584,6 +584,10 @@ func (m *Manager) emitCertMetrics() {
 		interval = m.config.TestOverrideMetricEmissionInterval
 	}
 
+	if interval <= 0 {
+		interval = 5 * time.Minute
+	}
+
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 

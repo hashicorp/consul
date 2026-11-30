@@ -98,8 +98,9 @@ func NewMultiLimiter(c Config) *MultiLimiter {
 	if c.ReconcileCheckLimit == 0 {
 		c.ReconcileCheckLimit = 30 * time.Millisecond
 	}
-	if c.ReconcileCheckInterval == 0 {
-		c.ReconcileCheckLimit = 1 * time.Second
+	// time.NewTicker panics on non-positive durations, so default zero/negative values.
+	if c.ReconcileCheckInterval <= 0 {
+		c.ReconcileCheckInterval = 1 * time.Second
 	}
 	chLimiter := make(chan *limiterWithKey, 100)
 	m := &MultiLimiter{limiters: &limiters, defaultConfig: &config, limitersConfigs: &configs, limiterCh: chLimiter}
@@ -113,6 +114,9 @@ func (m *MultiLimiter) Run(ctx context.Context) {
 		go func() {
 			cfg := m.defaultConfig.Load()
 			writeTimeout := cfg.ReconcileCheckInterval
+			if writeTimeout <= 0 {
+				writeTimeout = time.Second
+			}
 			limiters := m.limiters.Load()
 			txn := limiters.Txn()
 			waiter := time.NewTicker(writeTimeout)
