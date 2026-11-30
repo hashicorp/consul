@@ -53,6 +53,10 @@ func HookTranslateKeys(_, to reflect.Type, data interface{}) (interface{}, error
 		return data, nil
 	}
 	result := make(map[string]interface{}, len(source))
+	sourceKeys := make(map[string]struct{}, len(source))
+	for k := range source {
+		sourceKeys[strings.ToLower(k)] = struct{}{}
+	}
 	for k, v := range source {
 		lowerK := strings.ToLower(k)
 		canonKey, ok := rules[lowerK]
@@ -62,9 +66,10 @@ func HookTranslateKeys(_, to reflect.Type, data interface{}) (interface{}, error
 		}
 
 		// if there is a value for the canonical key then keep it
-		if canonValue, ok := source[canonKey]; ok {
-			// Assign the value for the case where canonKey == k
-			result[canonKey] = canonValue
+		if _, ok := sourceKeys[canonKey]; ok {
+			if strings.EqualFold(k, canonKey) {
+				result[canonKey] = v
+			}
 			continue
 		}
 		result[canonKey] = v

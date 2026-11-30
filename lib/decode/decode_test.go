@@ -146,6 +146,17 @@ type Config struct {
 	Blob map[string]interface{}
 }
 
+func TestHookTranslateKeys_CanonicalKeyIsCaseInsensitive(t *testing.T) {
+	source := map[string]interface{}{
+		"oNe":    "canonical",
+		"OldOne": "alias",
+	}
+
+	got, err := HookTranslateKeys(nil, reflect.TypeOf(TypeStruct{}), source)
+	require.NoError(t, err)
+	require.Equal(t, map[string]interface{}{"oNe": "canonical"}, got)
+}
+
 type TypeStruct struct {
 	One  string `alias:"oldone"`
 	Two  string `alias:"oldtwo"`
