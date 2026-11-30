@@ -475,7 +475,13 @@ func httptestNewUnstartedServerWithPort(handler http.Handler, port int) *httptes
 
 	return &httptest.Server{
 		Listener: l,
-		Config:   &http.Server{Handler: handler},
+		Config: &http.Server{
+			Handler:           handler,
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       30 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		},
 	}
 }
 

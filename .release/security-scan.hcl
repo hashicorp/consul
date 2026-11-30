@@ -53,6 +53,17 @@ container {
         "test/integration/consul-container/*",
         "testing/deployer/*",
         "test-integ/*",
+
+        // SAST false positives, reviewed. Path-based because the scanner does not
+        // honor inline #nosec/nolint and `vulnerabilities` only matches CVE/GO IDs.
+        // connect/tls.go: InsecureSkipVerify is intentional; peers are verified in VerifyPeerCertificate.
+        "connect/tls.go",
+        // agent/structs/structs.go: MD5 only builds legacy persisted check filenames (backwards compat).
+        "agent/structs/structs.go",
+        // SHA1 below is a cert fingerprint identifier / unix socket path shortener, not a security boundary.
+        "agent/connect/parsing.go",
+        "agent/proxycfg/connect_proxy.go",
+        "command/connect/envoy/bootstrap_config.go",
         // The OSV scanner will trip on several packages that are included in the
         // the UBI images. This is due to RHEL using the same base version in the
         // package name for the life of the distro regardless of whether or not
@@ -104,6 +115,17 @@ binary {
         "test/integration/consul-container/*",
         "testing/deployer/*",
         "test-integ/*",
+
+        // SAST false positives, reviewed. Path-based because the scanner does not
+        // honor inline #nosec/nolint and `vulnerabilities` only matches CVE/GO IDs.
+        // connect/tls.go: InsecureSkipVerify is intentional; peers are verified in VerifyPeerCertificate.
+        "connect/tls.go",
+        // agent/structs/structs.go: MD5 only builds legacy persisted check filenames (backwards compat).
+        "agent/structs/structs.go",
+        // SHA1 below is a cert fingerprint identifier / unix socket path shortener, not a security boundary.
+        "agent/connect/parsing.go",
+        "agent/proxycfg/connect_proxy.go",
+        "command/connect/envoy/bootstrap_config.go",
       ]
     }
   }

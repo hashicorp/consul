@@ -9,7 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
-	_ "net/http/pprof" // Expose pprof if configured
+	"net/http/pprof"
 	"os"
 	"sort"
 	"strconv"
@@ -168,9 +168,18 @@ func (c *cmd) Run(args []string) int {
 				readTimeout = 1 * time.Second
 			}
 
+			// Use a dedicated mux rather than http.DefaultServeMux so that only
+			// the pprof endpoints are exposed on this listener.
+			pprofMux := http.NewServeMux()
+			pprofMux.HandleFunc("/debug/pprof/", pprof.Index)
+			pprofMux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+			pprofMux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+			pprofMux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+			pprofMux.HandleFunc("/debug/pprof/trace", pprof.Trace)
+
 			server := &http.Server{
 				Addr:              c.pprofAddr,
-				Handler:           nil,
+				Handler:           pprofMux,
 				ReadHeaderTimeout: readTimeout / 3, // Use 1/3 of total timeout for headers
 				ReadTimeout:       readTimeout,
 				WriteTimeout:      readTimeout,
