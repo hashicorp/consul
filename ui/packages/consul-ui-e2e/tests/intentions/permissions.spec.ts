@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '../../fixtures/consul-scenario.ts';
-import type { Page } from '@playwright/test';
+import { listSearch, pickDefaultNamespaces, pickService } from './form.ts';
 
 test.use({ scenario: 'intentions' });
 
@@ -16,20 +16,6 @@ test.use({ scenario: 'intentions' });
  * validation, method restriction, headers, and the confirm-before-downgrade
  * warning when an existing Layer 7 intention is switched to Allow/Deny.
  */
-
-/**
- * Pick `name` in the Source/Destination SuperSelectWithCreate at `wrapper`.
- * The trigger and its search input are both `role="combobox"` once expanded,
- * and the page also has a real `<input>` (Description) satisfying
- * `getByRole('textbox')` — `.last()` on the scoped combobox pair is what
- * actually reaches the search box.
- */
-async function pickService(page: Page, wrapper: string, name: string) {
-  const el = page.locator(wrapper);
-  await el.getByRole('combobox').click();
-  await el.getByRole('combobox').last().fill(name);
-  await page.getByRole('option', { name, exact: true }).click();
-}
 
 test.describe('Layer 7 permissions', () => {
   // Remove what these tests create even when one fails part-way. Deleting a
@@ -64,6 +50,7 @@ test.describe('Layer 7 permissions', () => {
 
     await pickService(page, '[data-test-source-element]', 'api');
     await pickService(page, '[data-test-destination-element]', 'checkout');
+    await pickDefaultNamespaces(page);
     await page.getByRole('radio', { name: /application aware/i }).click();
 
     await page.locator('[data-test-create-permission]').click();
@@ -123,8 +110,8 @@ test.describe('Layer 7 permissions', () => {
     });
 
     await page.goto('/ui/dc1/intentions');
-    await page.getByPlaceholder('Search').fill(destination);
-    await page.getByPlaceholder('Search').press('Enter');
+    await listSearch(page).fill(destination);
+    await listSearch(page).press('Enter');
     await page.locator('[data-test-intention-source="api"]').click();
 
     await page.getByRole('radio', { name: 'Allow', exact: false }).first().click();
