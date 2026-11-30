@@ -37,6 +37,17 @@ repository {
         "testing/deployer/*",
         "test-integ/*",
         "agent/uiserver/dist/assets/vendor-*.js",
+
+        // SAST false positives, reviewed. Path-based because the scanner does not
+        // honor inline #nosec/nolint and `vulnerabilities` only matches CVE/GO IDs.
+        // connect/tls.go: InsecureSkipVerify is intentional; peers are verified in VerifyPeerCertificate.
+        "connect/tls.go",
+        // agent/structs/structs.go: MD5 only builds legacy persisted check filenames (backwards compat).
+        "agent/structs/structs.go",
+        // SHA1 below is a cert fingerprint identifier / unix socket path shortener, not a security boundary.
+        "agent/connect/parsing.go",
+        "agent/proxycfg/connect_proxy.go",
+        "command/connect/envoy/bootstrap_config.go",
       ]
     }
   }
