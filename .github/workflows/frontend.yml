@@ -190,9 +190,14 @@ jobs:
 
   # Scenario-based E2E (ui/packages/consul-ui-e2e) against the UI built into a
   # Consul binary from this commit. Advisory until it is made a required check.
+  # In consul-enterprise it runs the Enterprise edition, which needs a license,
+  # so it is skipped where the secret isn't available (fork PRs).
   e2e-scenarios:
     needs: setup
-    if: ${{ !endsWith(github.repository, '-enterprise') }}
+    if: >-
+      ${{ github.event_name != 'schedule' &&
+          (!endsWith(github.repository, '-enterprise') ||
+           needs.setup.outputs.has-consul-license == 'true') }}
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-large) }}
     continue-on-error: true
     timeout-minutes: 45
@@ -203,6 +208,12 @@ jobs:
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: 'go.mod'
+
+      # pnpm's installer needs a newer Node than some self-hosted runners have.
+      - name: Setup node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: "./ui/package.json"
 
       - name: Install PNPM
         uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
@@ -222,6 +233,12 @@ jobs:
         run: make deps
 
       - name: Build Consul with the UI embedded (test selectors kept)
+        env:
+          # Enterprise builds pull private modules. The credential is scoped to
+          # this step via GIT_CONFIG_* so it doesn't persist on reused runners.
+          GIT_CONFIG_COUNT: ${{ endsWith(github.repository, '-enterprise') && '1' || '0' }}
+          GIT_CONFIG_KEY_0: url.https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com
         run: |
           KEEP_TEST_SELECTORS=1 make ui-regen
           make dev
@@ -241,7 +258,14 @@ jobs:
 
       - name: Install Playwright system dependencies
         working-directory: ui/packages/consul-ui-e2e
-        run: sudo node_modules/.bin/playwright install-deps chromium
+        # Self-hosted runners without passwordless sudo already carry Chrome's
+        # libraries (the Ember tests run headless Chrome on them).
+        run: |
+          if sudo -n true 2>/dev/null; then
+            sudo node_modules/.bin/playwright install-deps chromium
+          else
+            echo "No passwordless sudo; using the runner's preinstalled browser libraries."
+          fi
 
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -251,12 +275,20 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_GC: '1'
         run: node_modules/.bin/playwright install chromium
 
-      - name: Run scenario e2e tests (CE)
+      - name: Write Consul Enterprise license
+        if: endsWith(github.repository, '-enterprise')
+        env:
+          CONSUL_LICENSE: ${{ secrets.CONSUL_LICENSE }}
+        run: |
+          printf '%s' "$CONSUL_LICENSE" > "$RUNNER_TEMP/consul.hclic"
+          echo "CONSUL_LICENSE_PATH=$RUNNER_TEMP/consul.hclic" >> "$GITHUB_ENV"
+
+      - name: Run scenario e2e tests
         working-directory: ui/packages/consul-ui-e2e
         timeout-minutes: 20
         env:
           CI: true
-          EDITION: ce
+          EDITION: ${{ endsWith(github.repository, '-enterprise') && 'ent' || 'ce' }}
           UI_SOURCE: agent
           RUNTIME: local
           CONSUL_BIN: ${{ github.workspace }}/bin/consul
@@ -266,7 +298,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-scenarios-ce
+          name: e2e-scenarios-${{ endsWith(github.repository, '-enterprise') && 'ent' || 'ce' }}
           path: |
             ui/packages/consul-ui-e2e/playwright-report/
             ui/packages/consul-ui-e2e/test-results/

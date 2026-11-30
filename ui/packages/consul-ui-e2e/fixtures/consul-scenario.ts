@@ -111,6 +111,15 @@ export const test = base.extend<{ consul: ConsulClient }, WorkerFixtures>({
 export { expect } from '@playwright/test';
 
 /**
+ * Whether the current test runs on the Enterprise project (`EDITION=ent`).
+ * Use it for assertions on untagged tests where Enterprise renders the same
+ * data differently (e.g. namespace segments in DNS names).
+ */
+export function isEnterprise(): boolean {
+  return test.info().project.metadata.edition === 'ent';
+}
+
+/**
  * Logs the browser into consul-ui as the given ACL SecretID — for
  * ACL-gated routes (`/ui/dc1/acls/*`): `acl:read`/`acl:write` are never
  * covered by `default_policy = "allow"` (same rule `lib/consul-client.ts`
