@@ -5,6 +5,7 @@
 
 import { test, expect } from '../../fixtures/consul-scenario.ts';
 import type { Page } from '@playwright/test';
+import { listSearch, pickDefaultNamespaces, pickService } from './form.ts';
 
 test.use({ scenario: 'intentions' });
 
@@ -30,26 +31,6 @@ function rowFor(page: Page, destination: string) {
   return page.getByRole('row').filter({ has: page.locator(`[data-test-intention-destination="${destination}"]`) });
 }
 
-/**
- * Pick `name` in the Source/Destination SuperSelectWithCreate at `wrapper`
- * (`[data-test-source-element]` / `[data-test-destination-element]`).
- *
- * The trigger and its search input are both `role="combobox"` once expanded,
- * and the page also has a real `<input>` (Description) that also satisfies
- * `getByRole('textbox')` — so `.last()` on the scoped combobox pair is what
- * actually reaches the search box, not a bare `getByRole('textbox')`.
- */
-async function pickService(page: Page, wrapper: string, name: string, { create = false } = {}) {
-  const el = page.locator(wrapper);
-  await el.getByRole('combobox').click();
-  await el.getByRole('combobox').last().fill(name);
-  if (create) {
-    await page.getByText(`Use a Consul Service called '${name}'`).click();
-  } else {
-    await page.getByRole('option', { name, exact: true }).click();
-  }
-}
-
 test.describe('Intentions create / edit / delete', () => {
   // Remove what these tests create even when one fails part-way, so the seeded
   // intentions the list spec counts stay exact. Deleting a missing intention is
@@ -68,6 +49,7 @@ test.describe('Intentions create / edit / delete', () => {
     // Not a registered service — exercises "type a service that doesn't exist
     // yet" (SuperSelectWithCreate's "Use a Consul Service called '...'").
     await pickService(page, '[data-test-destination-element]', destination, { create: true });
+    await pickDefaultNamespaces(page);
 
     // "Allow" is the form's default Action — just save.
     await page.getByRole('button', { name: 'Save' }).click();
@@ -86,8 +68,8 @@ test.describe('Intentions create / edit / delete', () => {
     await consul.registerIntention({ SourceName: 'web', DestinationName: destination, Action: 'allow' });
 
     await page.goto('/ui/dc1/intentions');
-    await page.getByPlaceholder('Search').fill(destination);
-    await page.getByPlaceholder('Search').press('Enter');
+    await listSearch(page).fill(destination);
+    await listSearch(page).press('Enter');
     await rowFor(page, destination).locator('[data-test-intention-source]').click();
 
     await expect(page).toHaveURL(/\/ui\/dc1\/intentions\/.+/);
@@ -103,8 +85,8 @@ test.describe('Intentions create / edit / delete', () => {
     await consul.registerIntention({ SourceName: 'web', DestinationName: destination, Action: 'allow' });
 
     await page.goto('/ui/dc1/intentions');
-    await page.getByPlaceholder('Search').fill(destination);
-    await page.getByPlaceholder('Search').press('Enter');
+    await listSearch(page).fill(destination);
+    await listSearch(page).press('Enter');
     await expect(rowFor(page, destination)).toBeVisible();
 
     await rowFor(page, destination).locator('[data-test-actions-menu]').click();
