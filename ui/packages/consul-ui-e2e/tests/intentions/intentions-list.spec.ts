@@ -4,6 +4,7 @@
  */
 
 import { test, expect } from '../../fixtures/consul-scenario.ts';
+import { listSearch } from './form.ts';
 
 test.use({ scenario: 'intentions' });
 
@@ -61,8 +62,8 @@ test.describe('Intentions list', () => {
   });
 
   test('search narrows the table by service name', async ({ page }) => {
-    await page.getByPlaceholder('Search').fill('api');
-    await page.getByPlaceholder('Search').press('Enter');
+    await listSearch(page).fill('api');
+    await listSearch(page).press('Enter');
     await expect(page.getByRole('row').filter({ has: page.locator('[data-test-intention]') })).toHaveCount(1);
     await expect(page.locator('[data-test-intention-destination="api"]')).toBeVisible();
   });

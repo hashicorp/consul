@@ -4,7 +4,7 @@
  */
 
 import type { Page } from '@playwright/test';
-import { test, expect } from '../../fixtures/consul-scenario.ts';
+import { test, expect, isEnterprise } from '../../fixtures/consul-scenario.ts';
 
 test.use({ scenario: 'ingress-gateway' });
 
@@ -22,7 +22,8 @@ test.use({ scenario: 'ingress-gateway' });
  *   - a health cell, `<td data-test-service-health={{item.MeshStatus}}>`
  *   - an address cell, `<td data-test-upstream-address>`, with one entry per
  *     `item.GatewayConfig.Addresses` value, each rendering
- *     `<service>.ingress.<dc>.consul:<port>`.
+ *     `<service>.ingress.<dc>.consul:<port>` (Enterprise adds the namespace:
+ *     `<service>.ingress.<namespace>.<dc>.consul:<port>`).
  *
  * See `scenarios/ingress-gateway/{README.md,seed.ts}` for exactly what's
  * seeded and why (including the InstanceCount-inflation quirk asserted
@@ -38,7 +39,12 @@ function row(page: Page, name: string) {
 }
 
 function addresses(r: ReturnType<typeof row>, name: string) {
-  return r.locator('[data-test-upstream-address]').getByText(new RegExp(`${name}\\.ingress\\.dc1\\.consul:\\d+`));
+  return r.locator('[data-test-upstream-address]').getByText(new RegExp(`${name}\\.ingress\\.`));
+}
+
+/** The DNS address the UI shows for `name` on `port`; Enterprise includes the namespace. */
+function address(name: string, port: number) {
+  return `${name}.ingress.${isEnterprise() ? 'default.' : ''}dc1.consul:${port}`;
 }
 
 test.describe('Ingress gateway — Upstreams tab', () => {
@@ -88,8 +94,8 @@ test.describe('Ingress gateway — Upstreams tab', () => {
 
     // One address per listener it's linked from (ports 8084 and 8090).
     await expect(addresses(upstream04, 'upstream-04')).toHaveText([
-      'upstream-04.ingress.dc1.consul:8084',
-      'upstream-04.ingress.dc1.consul:8090',
+      address('upstream-04', 8084),
+      address('upstream-04', 8090),
     ]);
   });
 
@@ -109,18 +115,18 @@ test.describe('Ingress gateway — Upstreams tab', () => {
 
     // The listener/port still produces an address, regardless of whether the
     // upstream is actually registered in the catalog.
-    await expect(addresses(upstream05, 'upstream-05')).toHaveText(['upstream-05.ingress.dc1.consul:8085']);
+    await expect(addresses(upstream05, 'upstream-05')).toHaveText([address('upstream-05', 8085)]);
   });
 
-  test('every row\'s address matches <service>.ingress.dc1.consul:<port>', async ({ page }) => {
+  test('every row\'s address is its <service>.ingress DNS name and listener port', async ({ page }) => {
     await page.goto(UPSTREAMS);
 
     const expected: Record<string, string[]> = {
-      'upstream-01': ['upstream-01.ingress.dc1.consul:8081'],
-      'upstream-02': ['upstream-02.ingress.dc1.consul:8082'],
-      'upstream-03': ['upstream-03.ingress.dc1.consul:8083'],
-      'upstream-04': ['upstream-04.ingress.dc1.consul:8084', 'upstream-04.ingress.dc1.consul:8090'],
-      'upstream-05': ['upstream-05.ingress.dc1.consul:8085'],
+      'upstream-01': [address('upstream-01', 8081)],
+      'upstream-02': [address('upstream-02', 8082)],
+      'upstream-03': [address('upstream-03', 8083)],
+      'upstream-04': [address('upstream-04', 8084), address('upstream-04', 8090)],
+      'upstream-05': [address('upstream-05', 8085)],
     };
 
     for (const [name, values] of Object.entries(expected)) {

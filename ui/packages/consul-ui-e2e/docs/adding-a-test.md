@@ -45,6 +45,10 @@ are free to group specs by feature.
    A test that uses a scenario with `"requiresEnterprise": true` must be tagged
    `@ent`; a CE run fails it otherwise.
 
+   An untagged test whose data renders differently on Enterprise (for example
+   DNS names with a namespace segment) can branch on `isEnterprise()` from the
+   fixture.
+
 4. **Run it:**
 
    ```bash
