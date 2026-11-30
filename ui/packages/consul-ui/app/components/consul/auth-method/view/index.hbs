@@ -232,15 +232,36 @@
           <dt>{{t 'models.auth-method.Config.OIDCClientID'}}</dt>
           <dd>{{@item.Config.OIDCClientID}}</dd>
         {{/if}}
-        {{#if @item.Config.OIDCClientSecret}}
-          <dt>{{t 'models.auth-method.Config.OIDCClientSecret'}}</dt>
-          <dd>{{@item.Config.OIDCClientSecret}}</dd>
-        {{/if}}
-        {{#if @item.Config.OIDCClientAssertion.PrivateKey.PemKey}}
-          <dt>{{t 'models.auth-method.Config.OIDCClientAssertionPrivateKey'}}</dt>
-          <dd>{{@item.Config.OIDCClientAssertion.PrivateKey.PemKey}}</dd>
-        {{/if}}
         </dl>
+
+        {{#if @item.Config.OIDCClientSecret}}
+        <div class="consul-auth-method-view__field">
+          <Hds::Form::MaskedInput::Field
+            readonly
+            @isContentMasked={{true}}
+            @hasCopyButton={{true}}
+            @value={{@item.Config.OIDCClientSecret}}
+            as |F|
+          >
+            <F.Label>{{t 'models.auth-method.Config.OIDCClientSecret'}}</F.Label>
+          </Hds::Form::MaskedInput::Field>
+        </div>
+        {{/if}}
+
+        {{#if @item.Config.OIDCClientAssertion.PrivateKey.PemKey}}
+        <div class="consul-auth-method-view__field">
+          <Hds::Form::MaskedInput::Field
+            readonly
+            @isContentMasked={{true}}
+            @isMultiline={{true}}
+            @hasCopyButton={{true}}
+            @value={{@item.Config.OIDCClientAssertion.PrivateKey.PemKey}}
+            as |F|
+          >
+            <F.Label>{{t 'models.auth-method.Config.OIDCClientAssertionPrivateKey'}}</F.Label>
+          </Hds::Form::MaskedInput::Field>
+        </div>
+        {{/if}}
 
         {{#if @item.Config.AllowedRedirectURIs}}
         {{#each @item.Config.AllowedRedirectURIs as |uri|}}
