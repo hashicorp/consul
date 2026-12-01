@@ -15,6 +15,9 @@
               "match": {
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-forwarded-client-cert"
+              ],
               "route": {
                 "cluster": "destination.192-168-0-2.external-IP-HTTP.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul"
               }
@@ -37,6 +40,9 @@
               "match": {
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-forwarded-client-cert"
+              ],
               "route": {
                 "cluster": "destination.httpbin-org.external-hostname-HTTP.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul"
               }
