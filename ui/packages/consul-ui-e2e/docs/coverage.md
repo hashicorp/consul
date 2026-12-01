@@ -11,9 +11,8 @@ Last full review: 2026-11-30.
 
 ## Inputs
 
-- **This package**: 15 spec files, 52 tests (45 run on CE), 13 scenarios. Five scenarios have
-  no specs yet: `admin-partitions`, `intentions-enterprise`, `kv`, `namespaces`,
-  `terminating-gateway`.
+- **This package**: 21 spec files, 87 tests (79 run on CE), 14 scenarios. Three scenarios have
+  no specs yet: `admin-partitions`, `intentions-enterprise`, `namespaces`.
 - **Legacy `e2e-tests/`**: 18 spec files, 81 declared tests. 5 are TODO stubs
   with no body, 2 are skipped, and 3 files (ACL policies, roles, auth methods)
   are empty. It runs against the HashiCups environment from the private
@@ -36,9 +35,9 @@ tests. Routes are relative to `/ui/:dc`.
 
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
-| `/overview/server-status` | — | ✅ 5 | both | Legacy: page loads, server list, click through to a node and back, two servers. Fault tolerance test is skipped. |
-| `/overview/catalog-health` | — | — | both | |
-| `/overview/license` | — | ◐ 2 | ENT | Legacy skips when the tab is absent. |
+| `/overview/server-status` | ✅ 4 | ✅ 5 | both | `overview` scenario (3 servers): nav, server list, fault tolerance, click through to nodes and back. Optimistic tolerance is Enterprise-only. |
+| `/overview/catalog-health` | — | — | both | Not reachable: the tab is hard-disabled in `dc/show.hbs` and the route has no template. |
+| `/overview/license` | ✅ 1 | ◐ 2 | ENT | Ember mode needs the `CONSUL_NSPACES_ENABLE` cookie to show Enterprise UI; agent mode with an Enterprise binary doesn't. |
 
 ### Services
 
@@ -48,7 +47,7 @@ tests. Routes are relative to `/ui/:dc`.
 | `/services/:name/instances` | ◐ | ✅ | both | This package passes through it; nothing asserts the list. |
 | `/services/:name/intentions` (list, create, edit) | — | — | both | |
 | `/services/:name/topology` | — | ✅ | both | Legacy: HashiCups upstream graph. |
-| `/services/:name/services` (linked services) | — | — | both | `terminating-gateway` scenario exists, no specs. |
+| `/services/:name/services` (linked services) | ✅ 7 | — | both | Tab visibility, 25 rows, health, instance counts, external-source badges, tags, search. |
 | `/services/:name/upstreams` (ingress) | ✅ 5 | — | both | |
 | `/services/:name/routing` | — | — | both | |
 | `/services/:name/tags` | — | — | both | |
@@ -65,10 +64,10 @@ tests. Routes are relative to `/ui/:dc`.
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
 | `/nodes` | ✅ 4 | ◐ | both | |
-| `/nodes/:name/health-checks` | — | ✅ | both | Legacy: one test walks all node tabs. |
-| `/nodes/:name/service-instances` | — | ✅ | both | |
-| `/nodes/:name/round-trip-time` | — | — | both | |
-| `/nodes/:name/metadata` | — | ✅ | both | |
+| `/nodes/:name/health-checks` | ✅ 3 | ✅ | both | Default tab, tab set, check status, critical serf notice. |
+| `/nodes/:name/service-instances` | ✅ 2 | ✅ | both | |
+| `/nodes/:name/round-trip-time` | ✅ 1 | — | both | `overview` scenario: real coordinates, so only the tab and its statistics are checked. |
+| `/nodes/:name/metadata` | ✅ 1 | ✅ | both | Includes the empty state. |
 | `/nodes/:name/lock-sessions` | ✅ 3 | ◐ | both | |
 
 ### Peers
@@ -96,7 +95,7 @@ tests. Routes are relative to `/ui/:dc`.
 
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
-| `/kv`, folders, create, edit, delete | — | ✅ 16 | both | `kv` scenario exists, no specs. |
+| `/kv`, folders, create, edit, delete | ✅ 16 | ✅ 16 | both | Browser (6): root listing, inline expand/collapse, 4- and 15-level nesting, empty folder, read a value. CRUD (10): validation, create key/empty/JSON/folder/nested, create in folder, edit, delete key and folder, cancel. |
 
 ### Access controls
 
@@ -134,33 +133,28 @@ tests. Routes are relative to `/ui/:dc`.
 
 Legacy coverage that this package doesn't have yet, and where it should go:
 
-1. **KV CRUD** (16 tests): to the `kv` scenario.
-2. **ACL tokens CRUD and the restricted-token check** (6 tests), plus policy
+1. **ACL tokens CRUD and the restricted-token check** (6 tests), plus policy
    and role create/edit: needs an ACL-enabled scenario. Only `auth-methods`
    and `namespaces` enable ACLs today.
-3. **Namespaces** (12 tests): to the `namespaces` scenario.
-4. **Admin partitions** (10 tests): to the `admin-partitions` scenario, with
+2. **Namespaces** (12 tests): to the `namespaces` scenario.
+3. **Admin partitions** (10 tests): to the `admin-partitions` scenario, with
    seeded partitions instead of `default` only.
-5. **Services list, instances and topology** (1 test, HashiCups graph): needs a
+4. **Services list, instances and topology** (1 test, HashiCups graph): needs a
    scenario with a Connect service graph.
-6. **Node detail tabs**, health checks, service instances, metadata (1 test):
-   extend the `nodes` scenario.
-7. **Overview server status and license** (7 tests): needs a scenario; license
-   is Enterprise.
-8. **Intentions form cases** (required fields, Deny, wildcard destination,
+5. **Intentions form cases** (required fields, Deny, wildcard destination,
    cancel create and edit, Allow ↔ Deny): add to the `intentions` specs.
-9. **Add peer connection modal** (3 tests): add to the `peering` specs.
+6. **Add peer connection modal** (3 tests): add to the `peering` specs.
 
-Don't port the 5 TODO stubs or the 3 empty files. The two skipped legacy tests
-(server fault tolerance; establish and delete a peer through the UI) are gaps,
-listed below.
+Don't port the 5 TODO stubs or the 3 empty files. KV, node detail tabs and
+Overview server status and license are ported. Of the two skipped legacy
+tests, server fault tolerance is now covered; establishing and deleting a peer
+through the UI is a gap, listed below.
 
 ## Gaps in both suites
 
 - Services: intentions tab, routing tab and `/routing-config`, tags, instance
-  metadata, linked services (terminating gateway).
-- Nodes: round-trip time.
-- Overview: catalog health, server fault tolerance.
+  metadata.
+- Overview: catalog health (hidden in the UI, see the matrix).
 - Enterprise: cross-namespace and cross-partition intentions, auth method
   namespace rules.
 - App-wide: token login and logout as a test, datacenter switcher, settings,
