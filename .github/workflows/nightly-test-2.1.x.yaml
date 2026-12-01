@@ -262,9 +262,17 @@ jobs:
         working-directory: ./ui/packages/consul-ui
         run: make test-coverage-ci
 
+  # Scenario-based E2E (ui/packages/consul-ui-e2e). `ref` must match BRANCH above;
+  # reusable-workflow inputs can't read the env context.
+  e2e-scenarios:
+    uses: ./.github/workflows/reusable-ui-e2e.yml
+    with:
+      ref: release/2.1.x
+    secrets: inherit
+
   slack-failure-notification:
     runs-on: ubuntu-latest
-    needs: [frontend-test-ce, frontend-test-ent]
+    needs: [frontend-test-ce, frontend-test-ent, e2e-scenarios]
     if: ${{ failure() }}
     steps:
       - name: Slack Notification
