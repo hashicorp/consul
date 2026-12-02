@@ -146,8 +146,14 @@ export class ConsulClient {
     return self.Config.NodeName;
   }
 
-  async services(): Promise<Record<string, unknown>> {
-    return this.json('GET', '/v1/catalog/services');
+  /** Catalog services, from `dc` if given (read through this agent over the WAN), else the agent's own datacenter. */
+  async services(dc?: string): Promise<Record<string, unknown>> {
+    return this.json('GET', `/v1/catalog/services${dc ? `?dc=${dc}` : ''}`);
+  }
+
+  /** The datacenters this agent knows about; more than one once the WAN pools have joined. */
+  async datacenters(): Promise<string[]> {
+    return this.json('GET', '/v1/catalog/datacenters');
   }
 
   async agentService(id: string): Promise<{ Kind?: string } & Record<string, unknown>> {
@@ -259,6 +265,11 @@ export class ConsulClient {
   /** Register a catalog node (with optional Service and Checks). */
   async registerCatalogNode(entry: Record<string, unknown>): Promise<void> {
     await this.request('PUT', '/v1/catalog/register', entry);
+  }
+
+  /** Remove a catalog node and everything registered on it. */
+  async deregisterCatalogNode(node: string): Promise<void> {
+    await this.request('PUT', '/v1/catalog/deregister', { Node: node });
   }
 
   /**

@@ -5,7 +5,7 @@
 
 import type { Page } from '@playwright/test';
 import type { ConsulClient } from '../../lib/consul-client.ts';
-import { loginAs, test } from '../../fixtures/consul-scenario.ts';
+import { enableAclUi, loginAs } from '../../fixtures/consul-scenario.ts';
 import { MANAGEMENT_TOKEN } from '../../scenarios/acl/seed.ts';
 
 /**
@@ -20,15 +20,9 @@ import { MANAGEMENT_TOKEN } from '../../scenarios/acl/seed.ts';
  */
 export const CREATED_PREFIX = 'e2e-';
 
-/**
- * Log the browser in as `secretId`. The Ember dev server (`UI_SOURCE=ember`)
- * starts with ACL features switched off, which hides every create, edit and
- * delete control; a UI built into the binary gets the flag from the agent. The
- * cookie is the dev server's override, so both modes see the same UI.
- */
+/** Log the browser in as `secretId`, with the ACL UI switched on (see `enableAclUi`). */
 export async function loginAsToken(page: Page, consul: ConsulClient, secretId: string) {
-  const baseURL = test.info().project.use.baseURL;
-  if (baseURL) await page.context().addCookies([{ name: 'CONSUL_ACLS_ENABLE', value: '1', url: baseURL }]);
+  await enableAclUi(page);
   await loginAs(page, consul, secretId);
 }
 

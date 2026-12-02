@@ -11,7 +11,7 @@ Last full review: 2026-11-30.
 
 ## Inputs
 
-- **This package**: 25 spec files, 115 tests (107 run on CE), 15 scenarios. Three scenarios have
+- **This package**: 32 spec files, 147 tests (139 run on CE), 16 scenarios. Three scenarios have
   no specs yet: `admin-partitions`, `intentions-enterprise`, `namespaces`.
 - **Legacy `e2e-tests/`**: 18 spec files, 81 declared tests. 5 are TODO stubs
   with no body, 2 are skipped, and 3 files (ACL policies, roles, auth methods)
@@ -75,7 +75,7 @@ tests. Routes are relative to `/ui/:dc`.
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
 | `/peers` | ✅ 4 | ✅ 3 | both | This package: Active and Pending badges, service counts. |
-| Add peer connection (generate and establish token) | — | ◐ 3 | both | Legacy opens the modal and checks its tabs and fields; the UI establish/delete test is skipped. |
+| Add peer connection (generate and establish token) | ✅ 4 | ◐ 3 | both | Modal tabs and fields, generate a token, and establish a peering with the second cluster then delete it (the legacy version is skipped). The modal is HDS tabs now, so the legacy tab locators are stale. |
 | `/peers/:name/imported-services` | ✅ | ✅ | both | |
 | `/peers/:name/exported-services` | ✅ | ✅ | both | |
 | `/peers/:name/addresses` | ✅ | — | both | |
@@ -85,8 +85,8 @@ tests. Routes are relative to `/ui/:dc`.
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
 | `/intentions` | ✅ 5 | ✅ 2 | both | This package: action badges, wildcard source, permissions count, search. |
-| `/intentions/create` | ✅ 1 | ✅ 7 | both | Legacy also covers required fields, Deny, wildcard source and destination, cancel. |
-| `/intentions/:id` (edit) | ✅ 1 | ✅ 4 | both | Legacy covers opening from the list, Allow ↔ Deny and cancel. |
+| `/intentions/create` | ✅ 7 | ✅ 7 | both | Defaults, Deny with a description, wildcard source and destination, cancel. A new intention defaults both sides to All Services, so there is no required-field error. |
+| `/intentions/:id` (edit) | ✅ 4 | ✅ 4 | both | Disabled pickers, Allow → Deny, Deny → Allow, cancel. |
 | Delete | ✅ 1 | ✅ 1 | both | |
 | Layer 7 permissions | ✅ 3 | — | both | |
 | Cross-namespace and cross-partition | — | — | ENT | `intentions-enterprise` scenario exists, no specs. |
@@ -121,12 +121,12 @@ tests. Routes are relative to `/ui/:dc`.
 
 | Flow | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
-| Token login and logout | ◐ | ◐ | both | Both log in as setup; neither asserts the flow. |
-| Datacenter switcher | — | — | both | |
+| Token login and logout | ✅ 4 | ◐ | both | `acl` scenario: login prompt on ACL pages, log in, token shown in Settings, log out, invalid token. |
+| Datacenter switcher | ✅ 4 | — | both | `federation` scenario (two WAN-joined datacenters): both listed, Primary and Local badges, each shows its own services, switching keeps the page. |
 | Partition and namespace selectors | — | ✅ 2 | ENT | |
-| `/settings` | — | — | both | |
-| Not found and error pages | — | — | both | |
-| Live updates (blocking queries) | — | — | both | Legacy test is a stub. |
+| `/settings` | ✅ 3 | — | both | Reached from the auth menu; Blocking Queries on by default, off survives a reload. |
+| Not found and error pages | ✅ 5 | — | both | Unknown page, node, service and datacenter; the logo leads back. |
+| Live updates (blocking queries) | ✅ 4 | — | both | `nodes` scenario: a node appearing, disappearing, changing health and gaining a service, without a reload. |
 | Cross-datacenter views | ◐ | — | both | Cross-DC upstream only. Legacy tests are stubs. |
 
 ## Port before removing the legacy suite
@@ -154,9 +154,8 @@ through the UI is a gap, listed below.
 - Overview: catalog health (hidden in the UI, see the matrix).
 - Enterprise: cross-namespace and cross-partition intentions, auth method
   namespace rules.
-- App-wide: token login and logout as a test, datacenter switcher, settings,
-  not found and error pages, live updates, establishing a peering through the
-  UI.
+- App-wide: the unreachable-agent page, and live updates for pages other than
+  the nodes list.
 
 ## Selectors
 
