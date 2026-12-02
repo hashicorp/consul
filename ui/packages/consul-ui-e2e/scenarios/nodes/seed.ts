@@ -20,10 +20,17 @@ interface NodeSpec {
   address: string;
   health: Health;
   services: string[];
+  meta?: Record<string, string>;
 }
 
 const NODES: NodeSpec[] = [
-  { node: 'app-01', address: '172.16.254.2', health: 'passing', services: ['web', 'api', 'redis'] },
+  {
+    node: 'app-01',
+    address: '172.16.254.2',
+    health: 'passing',
+    services: ['web', 'api', 'redis'],
+    meta: { env: 'production', rack: 'r1-a' },
+  },
   { node: 'app-02', address: '172.16.254.3', health: 'warning', services: ['worker'] },
   { node: 'db-01', address: '172.16.254.4', health: 'critical', services: ['postgres', 'pgbouncer', 'exporter', 'backup'] },
   { node: 'edge-01', address: '172.16.254.5', health: 'passing', services: [] },
@@ -33,9 +40,12 @@ const NODES: NodeSpec[] = [
 export async function seed(consul: ConsulClient): Promise<void> {
   for (const spec of NODES) {
     // Node-level serf health check carries the row's overall health status.
+    // NodeMeta goes on every register call for the node: a register without it
+    // replaces the node's metadata with none.
     await consul.registerCatalogNode({
       Node: spec.node,
       Address: spec.address,
+      NodeMeta: spec.meta,
       Check: {
         Node: spec.node,
         CheckID: 'serfHealth',
@@ -50,6 +60,7 @@ export async function seed(consul: ConsulClient): Promise<void> {
       await consul.registerCatalogNode({
         Node: spec.node,
         Address: spec.address,
+        NodeMeta: spec.meta,
         Service: { Service: service, ID: `${service}-${spec.node}`, Port: port++ },
       });
     }

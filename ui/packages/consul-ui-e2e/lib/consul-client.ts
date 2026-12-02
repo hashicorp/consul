@@ -79,7 +79,8 @@ export class ConsulClient {
     await waitFor(
       async () => {
         const res = await fetch(`${this.addr}/v1/status/leader`);
-        return res.ok;
+        // 200 with an empty string ("") means the server is up but has no leader yet.
+        return res.ok && (await res.json()) !== '';
       },
       { timeoutMs, label: 'Consul leader' },
     );
@@ -132,13 +133,33 @@ export class ConsulClient {
     return { version, revision, edition: version.includes('+ent') ? 'ent' : 'ce' };
   }
 
+  private editionCache?: 'ce' | 'ent';
+
+  /** `?ns=<ns>` for an explicit namespace, `?ns=*` on Enterprise, nothing on CE. */
+  private async nsQuery(ns?: string): Promise<string> {
+    if (ns) return `?ns=${encodeURIComponent(ns)}`;
+    this.editionCache ??= (await this.agentEdition()).edition;
+    return this.editionCache === 'ent' ? '?ns=*' : '';
+  }
+
   async nodeName(): Promise<string> {
     const self = await this.json<{ Config: { NodeName: string } }>('GET', '/v1/agent/self');
     return self.Config.NodeName;
   }
 
-  async services(): Promise<Record<string, unknown>> {
-    return this.json('GET', '/v1/catalog/services');
+  /** Catalog services, from `dc` if given (read through this agent over the WAN), else the agent's own datacenter. */
+  async services(dc?: string): Promise<Record<string, unknown>> {
+    return this.json('GET', `/v1/catalog/services${dc ? `?dc=${dc}` : ''}`);
+  }
+
+  /** The compiled discovery chain for `service` (router, splitter and resolver nodes). */
+  async discoveryChain(service: string): Promise<{ Chain: { Nodes: Record<string, { Type: string }> } }> {
+    return this.json('GET', `/v1/discovery-chain/${service}`);
+  }
+
+  /** The datacenters this agent knows about; more than one once the WAN pools have joined. */
+  async datacenters(): Promise<string[]> {
+    return this.json('GET', '/v1/catalog/datacenters');
   }
 
   async agentService(id: string): Promise<{ Kind?: string } & Record<string, unknown>> {
@@ -151,6 +172,23 @@ export class ConsulClient {
 
   async catalogNodes(): Promise<Array<Record<string, unknown>>> {
     return this.json('GET', '/v1/catalog/nodes');
+  }
+
+  /** Network coordinates of every node that has one (feeds the node Round trip time tab). */
+  async coordinateNodes(): Promise<Array<{ Node: string }>> {
+    return this.json('GET', '/v1/coordinate/nodes');
+  }
+
+  /** Autopilot's view of the servers (feeds the Overview Server status tab). */
+  async autopilotState(): Promise<{
+    Healthy: boolean;
+    FailureTolerance: number;
+    OptimisticFailureTolerance?: number;
+    Leader: string;
+    Voters: string[];
+    Servers: Record<string, { Name: string; Status: string; Healthy: boolean }>;
+  }> {
+    return this.json('GET', '/v1/operator/autopilot/state');
   }
 
   /**
@@ -176,42 +214,46 @@ export class ConsulClient {
 
   /**
    * ACL policies are a CE feature; `Namespace`/`Partition` scoping is
-   * Enterprise only. Defaults to `ns=*` (all namespaces) so bulk-seeded
-   * per-namespace policies are all visible in one call.
+   * Enterprise only. Defaults to `ns=*` (all namespaces) on Enterprise so
+   * bulk-seeded per-namespace policies are all visible in one call; on CE
+   * the param is left out, since CE rejects any `ns`, even `*`, with a 400.
    */
-  async policies(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/policies?ns=${ns}`);
+  async policies(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/policies${await this.nsQuery(ns)}`);
   }
 
   /**
    * ACL roles are a CE feature; `Namespace`/`Partition` scoping is
-   * Enterprise only. Defaults to `ns=*` (all namespaces).
+   * Enterprise only. Defaults to `ns=*` (all namespaces) on Enterprise and
+   * no `ns` on CE, like `policies()`.
    */
-  async roles(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/roles?ns=${ns}`);
+  async roles(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/roles${await this.nsQuery(ns)}`);
   }
 
   /**
    * ACL tokens are a CE feature; `Namespace`/`Partition` scoping is
-   * Enterprise only. Defaults to `ns=*` (all namespaces).
+   * Enterprise only. Defaults to `ns=*` (all namespaces) on Enterprise and
+   * no `ns` on CE, like `policies()`.
    */
-  async tokens(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/tokens?ns=${ns}`);
+  async tokens(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/tokens${await this.nsQuery(ns)}`);
   }
 
   /**
    * ACL auth methods are a CE feature; `Namespace`/`Partition` scoping is
    * Enterprise only. Defaults to `ns=*` (all namespaces).
    */
-  async authMethods(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/auth-methods?ns=${ns}`);
+  async authMethods(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/auth-methods${await this.nsQuery(ns)}`);
   }
 
   /** Binding rules for a given auth method (or all, if omitted). */
-  async bindingRules(authMethod?: string, ns = '*'): Promise<Array<Record<string, unknown>>> {
-    const query = new URLSearchParams({ ns });
+  async bindingRules(authMethod?: string, ns?: string): Promise<Array<Record<string, unknown>>> {
+    const query = new URLSearchParams((await this.nsQuery(ns)).replace('?', ''));
     if (authMethod) query.set('authmethod', authMethod);
-    return this.json('GET', `/v1/acl/binding-rules?${query}`);
+    const qs = query.toString();
+    return this.json('GET', `/v1/acl/binding-rules${qs ? `?${qs}` : ''}`);
   }
 
   // ── mutations ───────────────────────────────────────────────────────────────
@@ -230,6 +272,11 @@ export class ConsulClient {
   /** Register a catalog node (with optional Service and Checks). */
   async registerCatalogNode(entry: Record<string, unknown>): Promise<void> {
     await this.request('PUT', '/v1/catalog/register', entry);
+  }
+
+  /** Remove a catalog node and everything registered on it. */
+  async deregisterCatalogNode(node: string): Promise<void> {
+    await this.request('PUT', '/v1/catalog/deregister', { Node: node });
   }
 
   /**
@@ -312,6 +359,9 @@ export class ConsulClient {
    * Returns the created token, notably `AccessorID`/`SecretID`.
    */
   async createToken(payload: {
+    /** Fixed IDs must be UUIDs; they let a spec log in as a seeded token. */
+    AccessorID?: string;
+    SecretID?: string;
     Description?: string;
     Policies?: Array<{ ID: string }>;
     Roles?: Array<{ ID: string }>;
@@ -322,6 +372,24 @@ export class ConsulClient {
     Partition?: string;
   }): Promise<{ AccessorID: string; SecretID: string } & Record<string, unknown>> {
     return this.json('PUT', '/v1/acl/token', payload);
+  }
+
+  /** One policy by ID, including its `Rules` (the list endpoint leaves them out). */
+  async policy(id: string): Promise<{ ID: string; Name: string; Description: string; Rules: string }> {
+    return this.json('GET', `/v1/acl/policy/${id}`);
+  }
+
+  /** Delete an ACL token by AccessorID. Deleting a missing token is an error in Consul, so callers clean up by listing first. */
+  async deleteToken(accessorId: string): Promise<void> {
+    await this.request('DELETE', `/v1/acl/token/${accessorId}`);
+  }
+
+  async deletePolicy(id: string): Promise<void> {
+    await this.request('DELETE', `/v1/acl/policy/${id}`);
+  }
+
+  async deleteRole(id: string): Promise<void> {
+    await this.request('DELETE', `/v1/acl/role/${id}`);
   }
 
   /**
@@ -511,6 +579,26 @@ export class ConsulClient {
       Key: entry.Key,
       Value: entry.Value == null ? null : Buffer.from(entry.Value, 'base64').toString('utf8'),
     }));
+  }
+
+  /**
+   * Delete `key`, or everything under it with `recurse`. Deleting a key that
+   * doesn't exist succeeds, so tests can call this unconditionally in cleanup.
+   */
+  async deleteKV(key: string, { recurse = false } = {}): Promise<void> {
+    await this.request('DELETE', `/v1/kv/${key}${recurse ? '?recurse=true' : ''}`);
+  }
+
+  /** The decoded value of a single key, or `undefined` if it doesn't exist. */
+  async kvValue(key: string): Promise<string | null | undefined> {
+    const headers: Record<string, string> = {};
+    if (this.token) headers['X-Consul-Token'] = this.token;
+
+    const res = await fetch(`${this.addr}/v1/kv/${key}`, { headers });
+    if (res.status === 404) return undefined;
+    if (!res.ok) throw new Error(`Consul GET /v1/kv/${key} -> ${res.status} ${res.statusText}`);
+    const [entry] = (await res.json()) as Array<{ Value: string | null }>;
+    return entry.Value == null ? null : Buffer.from(entry.Value, 'base64').toString('utf8');
   }
 
   // ── peering ─────────────────────────────────────────────────────────────

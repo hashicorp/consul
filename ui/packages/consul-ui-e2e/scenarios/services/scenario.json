@@ -1,0 +1,11 @@
+{
+  "description": "A Connect service graph (frontend -> api -> db, frontend -> cache) with two api instances, a router, splitter and resolver, intentions, tags and instance metadata, for the services pages, topology, routing and instance tabs.",
+  "routes": [
+    "/ui/dc1/services",
+    "/ui/dc1/services/frontend/topology",
+    "/ui/dc1/services/api/routing",
+    "/ui/dc1/routing-config/api",
+    "/ui/dc1/services/api/instances"
+  ],
+  "requiresConnect": true
+}
