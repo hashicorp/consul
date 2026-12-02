@@ -132,6 +132,15 @@ export class ConsulClient {
     return { version, revision, edition: version.includes('+ent') ? 'ent' : 'ce' };
   }
 
+  private editionCache?: 'ce' | 'ent';
+
+  /** `?ns=<ns>` for an explicit namespace, `?ns=*` on Enterprise, nothing on CE. */
+  private async nsQuery(ns?: string): Promise<string> {
+    if (ns) return `?ns=${encodeURIComponent(ns)}`;
+    this.editionCache ??= (await this.agentEdition()).edition;
+    return this.editionCache === 'ent' ? '?ns=*' : '';
+  }
+
   async nodeName(): Promise<string> {
     const self = await this.json<{ Config: { NodeName: string } }>('GET', '/v1/agent/self');
     return self.Config.NodeName;
@@ -193,27 +202,30 @@ export class ConsulClient {
 
   /**
    * ACL policies are a CE feature; `Namespace`/`Partition` scoping is
-   * Enterprise only. Defaults to `ns=*` (all namespaces) so bulk-seeded
-   * per-namespace policies are all visible in one call.
+   * Enterprise only. Defaults to `ns=*` (all namespaces) on Enterprise so
+   * bulk-seeded per-namespace policies are all visible in one call; on CE
+   * the param is left out, since CE rejects any `ns`, even `*`, with a 400.
    */
-  async policies(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/policies?ns=${ns}`);
+  async policies(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/policies${await this.nsQuery(ns)}`);
   }
 
   /**
    * ACL roles are a CE feature; `Namespace`/`Partition` scoping is
-   * Enterprise only. Defaults to `ns=*` (all namespaces).
+   * Enterprise only. Defaults to `ns=*` (all namespaces) on Enterprise and
+   * no `ns` on CE, like `policies()`.
    */
-  async roles(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/roles?ns=${ns}`);
+  async roles(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/roles${await this.nsQuery(ns)}`);
   }
 
   /**
    * ACL tokens are a CE feature; `Namespace`/`Partition` scoping is
-   * Enterprise only. Defaults to `ns=*` (all namespaces).
+   * Enterprise only. Defaults to `ns=*` (all namespaces) on Enterprise and
+   * no `ns` on CE, like `policies()`.
    */
-  async tokens(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/tokens?ns=${ns}`);
+  async tokens(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/tokens${await this.nsQuery(ns)}`);
   }
 
   /**
@@ -329,6 +341,9 @@ export class ConsulClient {
    * Returns the created token, notably `AccessorID`/`SecretID`.
    */
   async createToken(payload: {
+    /** Fixed IDs must be UUIDs; they let a spec log in as a seeded token. */
+    AccessorID?: string;
+    SecretID?: string;
     Description?: string;
     Policies?: Array<{ ID: string }>;
     Roles?: Array<{ ID: string }>;
@@ -339,6 +354,24 @@ export class ConsulClient {
     Partition?: string;
   }): Promise<{ AccessorID: string; SecretID: string } & Record<string, unknown>> {
     return this.json('PUT', '/v1/acl/token', payload);
+  }
+
+  /** One policy by ID, including its `Rules` (the list endpoint leaves them out). */
+  async policy(id: string): Promise<{ ID: string; Name: string; Description: string; Rules: string }> {
+    return this.json('GET', `/v1/acl/policy/${id}`);
+  }
+
+  /** Delete an ACL token by AccessorID. Deleting a missing token is an error in Consul, so callers clean up by listing first. */
+  async deleteToken(accessorId: string): Promise<void> {
+    await this.request('DELETE', `/v1/acl/token/${accessorId}`);
+  }
+
+  async deletePolicy(id: string): Promise<void> {
+    await this.request('DELETE', `/v1/acl/policy/${id}`);
+  }
+
+  async deleteRole(id: string): Promise<void> {
+    await this.request('DELETE', `/v1/acl/role/${id}`);
   }
 
   /**

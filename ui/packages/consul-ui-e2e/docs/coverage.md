@@ -11,7 +11,7 @@ Last full review: 2026-11-30.
 
 ## Inputs
 
-- **This package**: 21 spec files, 87 tests (79 run on CE), 14 scenarios. Three scenarios have
+- **This package**: 25 spec files, 115 tests (107 run on CE), 15 scenarios. Three scenarios have
   no specs yet: `admin-partitions`, `intentions-enterprise`, `namespaces`.
 - **Legacy `e2e-tests/`**: 18 spec files, 81 declared tests. 5 are TODO stubs
   with no body, 2 are skipped, and 3 files (ACL policies, roles, auth methods)
@@ -101,10 +101,10 @@ tests. Routes are relative to `/ui/:dc`.
 
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
-| `/acls/policies` (list, create, edit) | — | ◐ 1 | both | Legacy: one policy → role → token workflow. |
-| `/acls/roles` (list, create, edit) | — | ◐ 1 | both | Same workflow. |
-| `/acls/tokens` (list, create, edit, delete) | — | ✅ 5 | both | |
-| Restricted token hides actions | — | ✅ 1 | both | Only legacy test of permission-driven UI. |
+| `/acls/policies` (list, create, edit, delete) | ✅ 7 | ◐ 1 | both | `acl` scenario. Create with rules, validation, edit, delete, in-use warning, cancel. |
+| `/acls/roles` (list, create, edit, delete) | ✅ 7 (1 `fixme`) | ◐ 1 | both | Create with an applied policy. The "Role in Use" delete warning is `fixme`: the role form lost its `@onItemsChange` wiring in #23928. |
+| `/acls/tokens` (list, create, edit, delete) | ✅ 8 | ✅ 5 | both | Includes a token with an applied role. |
+| Restricted token hides actions | ✅ 6 | ✅ 1 | both | Read-only token: no Create, View instead of Edit, no Save or Delete. Also using a token from the list, logging out and back in. |
 | `/acls/auth-methods` | ✅ 3 | — | ENT | Sort and search. |
 | `/acls/auth-methods/:id` (method, binding rules) | ✅ 3 | — | ENT | |
 | `/acls/auth-methods/:id/nspace-rules` | — | — | ENT | |
@@ -133,19 +133,16 @@ tests. Routes are relative to `/ui/:dc`.
 
 Legacy coverage that this package doesn't have yet, and where it should go:
 
-1. **ACL tokens CRUD and the restricted-token check** (6 tests), plus policy
-   and role create/edit: needs an ACL-enabled scenario. Only `auth-methods`
-   and `namespaces` enable ACLs today.
-2. **Namespaces** (12 tests): to the `namespaces` scenario.
-3. **Admin partitions** (10 tests): to the `admin-partitions` scenario, with
+1. **Namespaces** (12 tests): to the `namespaces` scenario.
+2. **Admin partitions** (10 tests): to the `admin-partitions` scenario, with
    seeded partitions instead of `default` only.
-4. **Services list, instances and topology** (1 test, HashiCups graph): needs a
+3. **Services list, instances and topology** (1 test, HashiCups graph): needs a
    scenario with a Connect service graph.
-5. **Intentions form cases** (required fields, Deny, wildcard destination,
+4. **Intentions form cases** (required fields, Deny, wildcard destination,
    cancel create and edit, Allow ↔ Deny): add to the `intentions` specs.
-6. **Add peer connection modal** (3 tests): add to the `peering` specs.
+5. **Add peer connection modal** (3 tests): add to the `peering` specs.
 
-Don't port the 5 TODO stubs or the 3 empty files. KV, node detail tabs and
+Don't port the 5 TODO stubs or the 3 empty files. ACL tokens, policies and roles, KV, node detail tabs and
 Overview server status and license are ported. Of the two skipped legacy
 tests, server fault tolerance is now covered; establishing and deleting a peer
 through the UI is a gap, listed below.
