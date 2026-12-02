@@ -1,0 +1,5 @@
+{
+  "description": "An ACL-enabled agent (default allow, fixed management token) with seeded policies, roles and tokens, including a read-only token, for the ACL tokens, policies and roles pages and permission-driven UI.",
+  "routes": ["/ui/dc1/acls/tokens", "/ui/dc1/acls/policies", "/ui/dc1/acls/roles"],
+  "requiresConnect": false
+}
