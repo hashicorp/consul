@@ -112,6 +112,12 @@ importers:
       '@babel/plugin-transform-class-properties':
         specifier: ^7.27.1
         version: 7.27.1(@babel/core@7.29.7)
+      '@codemirror/language':
+        specifier: ^6.11.2
+        version: 6.11.2
+      '@codemirror/legacy-modes':
+        specifier: ^6.5.1
+        version: 6.5.1
       '@docfy/ember':
         specifier: ^0.11.0
         version: 0.11.0(@babel/core@7.29.7)(@glint/template@1.5.2)(ember-source@5.12.0(@glimmer/component@1.1.2(@babel/core@7.29.7))(@glint/template@1.5.2)(rsvp@4.8.5)(webpack@5.105.4))
