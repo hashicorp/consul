@@ -151,6 +151,11 @@ export class ConsulClient {
     return this.json('GET', `/v1/catalog/services${dc ? `?dc=${dc}` : ''}`);
   }
 
+  /** The compiled discovery chain for `service` (router, splitter and resolver nodes). */
+  async discoveryChain(service: string): Promise<{ Chain: { Nodes: Record<string, { Type: string }> } }> {
+    return this.json('GET', `/v1/discovery-chain/${service}`);
+  }
+
   /** The datacenters this agent knows about; more than one once the WAN pools have joined. */
   async datacenters(): Promise<string[]> {
     return this.json('GET', '/v1/catalog/datacenters');

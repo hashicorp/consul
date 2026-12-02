@@ -11,7 +11,7 @@ Last full review: 2026-11-30.
 
 ## Inputs
 
-- **This package**: 32 spec files, 147 tests (139 run on CE), 16 scenarios. Three scenarios have
+- **This package**: 37 spec files, 177 tests (170 run on CE), 17 scenarios. Three scenarios have
   no specs yet: `admin-partitions`, `intentions-enterprise`, `namespaces`.
 - **Legacy `e2e-tests/`**: 18 spec files, 81 declared tests. 5 are TODO stubs
   with no body, 2 are skipped, and 3 files (ACL policies, roles, auth methods)
@@ -43,20 +43,20 @@ tests. Routes are relative to `/ui/:dc`.
 
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
-| `/services` | — | ◐ 1 | both | Legacy asserts HashiCups service names only. |
-| `/services/:name/instances` | ◐ | ✅ | both | This package passes through it; nothing asserts the list. |
-| `/services/:name/intentions` (list, create, edit) | — | — | both | |
-| `/services/:name/topology` | — | ✅ | both | Legacy: HashiCups upstream graph. |
+| `/services` | ✅ 7 | ◐ 1 | both | `services` scenario: listing without sidecars, health, instance counts, mesh marker, tags, search, health filter. Legacy asserts HashiCups service names only. |
+| `/services/:name/instances` | ✅ 2 | ✅ | both | Instances with address and node, and opening one. |
+| `/services/:name/intentions` (list, create, edit) | ✅ 5 | — | both | Lists intentions the service is part of, Deny filter, create and edit from the tab. |
+| `/services/:name/topology` | ✅ 6 | ✅ | both | Upstream and downstream cards, allow/deny per card, health, default-allow notice. Proxies are registered explicitly, so no Envoy is needed. |
 | `/services/:name/services` (linked services) | ✅ 7 | — | both | Tab visibility, 25 rows, health, instance counts, external-source badges, tags, search. |
 | `/services/:name/upstreams` (ingress) | ✅ 5 | — | both | |
-| `/services/:name/routing` | — | — | both | |
-| `/services/:name/tags` | — | — | both | |
-| `/routing-config/:name` | — | — | both | |
-| Instance `/health-checks` | ◐ | ◐ | both | Both only check the page and its tabs render. |
+| `/services/:name/routing` | ✅ 3 | — | both | Router, splitter and resolver of the `api` chain. The panel has no test hooks, so these assert on text. |
+| `/services/:name/tags` | ✅ 1 | — | both | Union of the instances' tags. |
+| `/routing-config/:name` | ✅ 1 | — | both | Same chain as the Routing tab. |
+| Instance `/health-checks` | ✅ 2 | ◐ | both | Service, proxy and node checks with status; a critical check. |
 | Instance `/upstreams` | ✅ 3 | ◐ | both | Includes socket-path and cross-DC upstreams. |
 | Instance `/exposed-paths` | ✅ 1 | — | both | |
 | Instance `/addresses` | ✅ 2 | — | both | "(default)" marker test is `fixme`: the UI never renders it. |
-| Instance `/metadata` | — | — | both | |
+| Instance `/metadata` | ✅ 2 | — | both | Tags and Meta key and values for two instances. |
 | Proxy tab visibility, transparent proxy | ✅ 3 | — | both | |
 
 ### Nodes
@@ -136,24 +136,18 @@ Legacy coverage that this package doesn't have yet, and where it should go:
 1. **Namespaces** (12 tests): to the `namespaces` scenario.
 2. **Admin partitions** (10 tests): to the `admin-partitions` scenario, with
    seeded partitions instead of `default` only.
-3. **Services list, instances and topology** (1 test, HashiCups graph): needs a
-   scenario with a Connect service graph.
-4. **Intentions form cases** (required fields, Deny, wildcard destination,
-   cancel create and edit, Allow ↔ Deny): add to the `intentions` specs.
-5. **Add peer connection modal** (3 tests): add to the `peering` specs.
 
-Don't port the 5 TODO stubs or the 3 empty files. ACL tokens, policies and roles, KV, node detail tabs and
-Overview server status and license are ported. Of the two skipped legacy
-tests, server fault tolerance is now covered; establishing and deleting a peer
-through the UI is a gap, listed below.
+Don't port the 5 TODO stubs or the 3 empty files. ACL tokens, policies and roles, KV, node detail tabs,
+Overview server status and license, the services pages, intention form cases and the add-peer modal are ported. Both skipped legacy
+tests are covered now (server fault tolerance; establishing and deleting a peer through the UI).
 
 ## Gaps in both suites
 
-- Services: intentions tab, routing tab and `/routing-config`, tags, instance
-  metadata.
 - Overview: catalog health (hidden in the UI, see the matrix).
 - Enterprise: cross-namespace and cross-partition intentions, auth method
-  namespace rules.
+  namespace rules, and deleting a peer from the list: the Enterprise peers list
+  shows no row actions menu (the "delete peer" ability is false for every row),
+  so that test is tagged `@ce`. Not yet investigated; it may be an Enterprise UI bug.
 - App-wide: the unreachable-agent page, and live updates for pages other than
   the nodes list.
 
