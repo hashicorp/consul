@@ -19,7 +19,8 @@ DC2_PID_FILE="$RUN_DIR/dc2.pid"
 wait_leader() {
   local label="$1" port="$2" tries=30
   for ((i = 0; i < tries; i++)); do
-    curl -sf "http://127.0.0.1:${port}/v1/status/leader" | grep -q '"' && return 0
+    # A server with no leader yet answers 200 with `""`, so require a non-empty address.
+    curl -sf "http://127.0.0.1:${port}/v1/status/leader" | grep -q '"[^"]' && return 0
     sleep 1
   done
   echo "$label did not elect a leader in time (checked :$port)"; exit 1

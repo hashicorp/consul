@@ -95,10 +95,7 @@ test.describe('Add peer connection', () => {
     await expect(peerRow(page, 'e2e-established').locator('[data-test-peering-status="active"]')).toBeVisible();
   });
 
-  // The Enterprise peers list shows no row actions menu (the "delete peer" ability is
-  // false for every row, including the seeded peer), so deleting from the list can only
-  // be checked on CE for now. Not yet investigated: it may be an Enterprise UI bug.
-  test('deletes a peering from the list', { tag: '@ce' }, async ({ page, consul }) => {
+  test('deletes a peering from the list', async ({ page, consul }) => {
     await peer.waitReady();
     const { PeeringToken } = await peer.generatePeeringToken({ PeerName: 'e2e-dialer' });
     await consul.establishPeering({ PeerName: 'e2e-established', PeeringToken });
@@ -107,7 +104,7 @@ test.describe('Add peer connection', () => {
 
     await peerRow(page, 'e2e-established').locator('[data-test-actions-menu]').click();
     await peerRow(page, 'e2e-established').locator('[data-test-delete]').click();
-    await page.locator('#confirm-modal').getByRole('button', { name: 'Delete' }).click();
+    await page.locator('[data-test-id="confirm-action"]').click();
 
     // Deletion finishes in the background; the row leaves the list once it does.
     await expect(peerRow(page, 'e2e-established')).toHaveCount(0, { timeout: 30_000 });

@@ -79,7 +79,8 @@ export class ConsulClient {
     await waitFor(
       async () => {
         const res = await fetch(`${this.addr}/v1/status/leader`);
-        return res.ok;
+        // 200 with an empty string ("") means the server is up but has no leader yet.
+        return res.ok && (await res.json()) !== '';
       },
       { timeoutMs, label: 'Consul leader' },
     );
@@ -243,15 +244,16 @@ export class ConsulClient {
    * ACL auth methods are a CE feature; `Namespace`/`Partition` scoping is
    * Enterprise only. Defaults to `ns=*` (all namespaces).
    */
-  async authMethods(ns = '*'): Promise<Array<Record<string, unknown>>> {
-    return this.json('GET', `/v1/acl/auth-methods?ns=${ns}`);
+  async authMethods(ns?: string): Promise<Array<Record<string, unknown>>> {
+    return this.json('GET', `/v1/acl/auth-methods${await this.nsQuery(ns)}`);
   }
 
   /** Binding rules for a given auth method (or all, if omitted). */
-  async bindingRules(authMethod?: string, ns = '*'): Promise<Array<Record<string, unknown>>> {
-    const query = new URLSearchParams({ ns });
+  async bindingRules(authMethod?: string, ns?: string): Promise<Array<Record<string, unknown>>> {
+    const query = new URLSearchParams((await this.nsQuery(ns)).replace('?', ''));
     if (authMethod) query.set('authmethod', authMethod);
-    return this.json('GET', `/v1/acl/binding-rules?${query}`);
+    const qs = query.toString();
+    return this.json('GET', `/v1/acl/binding-rules${qs ? `?${qs}` : ''}`);
   }
 
   // ── mutations ───────────────────────────────────────────────────────────────

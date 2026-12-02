@@ -75,7 +75,7 @@ tests. Routes are relative to `/ui/:dc`.
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
 | `/peers` | ✅ 4 | ✅ 3 | both | This package: Active and Pending badges, service counts. |
-| Add peer connection (generate and establish token) | ✅ 4 | ◐ 3 | both | Modal tabs and fields, generate a token, and establish a peering with the second cluster then delete it (the legacy version is skipped). The modal is HDS tabs now, so the legacy tab locators are stale. |
+| Add peer connection (generate and establish token) | ✅ 5 | ◐ 3 | both | Modal tabs and fields, generate a token, establish a peering with the second cluster, and delete one from the list (the legacy version is skipped). The modal is HDS tabs now, so the legacy tab locators are stale. |
 | `/peers/:name/imported-services` | ✅ | ✅ | both | |
 | `/peers/:name/exported-services` | ✅ | ✅ | both | |
 | `/peers/:name/addresses` | ✅ | — | both | |
@@ -145,9 +145,7 @@ tests are covered now (server fault tolerance; establishing and deleting a peer 
 
 - Overview: catalog health (hidden in the UI, see the matrix).
 - Enterprise: cross-namespace and cross-partition intentions, auth method
-  namespace rules, and deleting a peer from the list: the Enterprise peers list
-  shows no row actions menu (the "delete peer" ability is false for every row),
-  so that test is tagged `@ce`. Not yet investigated; it may be an Enterprise UI bug.
+  namespace rules.
 - App-wide: the unreachable-agent page, and live updates for pages other than
   the nodes list.
 

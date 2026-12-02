@@ -107,13 +107,15 @@ export const test = base.extend<{ consul: ConsulClient }, WorkerFixtures>({
     await use(new ConsulClient());
   },
 
-  // The Ember dev server doesn't know the agent is Enterprise, so it hides
-  // Enterprise-only UI (the License tab, create buttons gated on namespaces)
-  // unless told. A UI built into the binary gets this from the agent itself;
-  // this cookie is the dev server's override, so Ember runs match built-binary runs.
+  // The Ember dev server doesn't know what the agent supports, so it hides features
+  // (peering, and on Enterprise the License tab and namespace-gated controls) unless
+  // told. A UI built into the binary gets this from the agent itself; these cookies are
+  // the dev server's override, so Ember runs match built-binary runs.
   context: async ({ context, baseURL }, use, testInfo) => {
-    if (testInfo.project.metadata.edition === 'ent' && baseURL) {
-      await context.addCookies([{ name: 'CONSUL_NSPACES_ENABLE', value: '1', url: baseURL }]);
+    if (baseURL) {
+      const flags = ['CONSUL_PEERINGS_ENABLE'];
+      if (testInfo.project.metadata.edition === 'ent') flags.push('CONSUL_NSPACES_ENABLE');
+      await context.addCookies(flags.map((name) => ({ name, value: '1', url: baseURL })));
     }
     await use(context);
   },

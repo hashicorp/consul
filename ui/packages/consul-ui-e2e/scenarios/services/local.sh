@@ -28,7 +28,13 @@ up() {
 
 down() {
   if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-    kill "$(cat "$PID_FILE")" && echo "stopped agent $(cat "$PID_FILE")"
+    local pid; pid="$(cat "$PID_FILE")"
+    kill "$pid" && echo "stopped agent $pid"
+    # Wait for the old agent to exit, or the next one can't bind :8500.
+    for ((i = 0; i < 20; i++)); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.5
+    done
   fi
   rm -f "$PID_FILE"
 }

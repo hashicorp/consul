@@ -22,7 +22,7 @@ async function logIn(page: Page, secretId: string) {
   await page.locator('[data-test-auth-menu]').click();
   await page.locator('[data-test-auth-menu-login]').click();
   await page.locator('input[name="auth[SecretID]"]').fill(secretId);
-  await page.locator('.modal-dialog-modal').getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('dialog', { name: 'Log in to Consul' }).getByRole('button', { name: 'Log in' }).click();
 }
 
 test.describe('Token login and logout', () => {
