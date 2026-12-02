@@ -11,8 +11,7 @@ Last full review: 2026-11-30.
 
 ## Inputs
 
-- **This package**: 37 spec files, 178 tests (170 run on CE, 177 on Enterprise), 17 scenarios. Three scenarios have
-  no specs yet: `admin-partitions`, `intentions-enterprise`, `namespaces`.
+- **This package**: 41 spec files, 219 tests (170 run on CE, 218 on Enterprise), 18 scenarios. Every scenario has specs.
 - **Legacy `e2e-tests/`**: 18 spec files, 81 declared tests. 5 are TODO stubs
   with no body, 2 are skipped, and 3 files (ACL policies, roles, auth methods)
   are empty. It runs against the HashiCups environment from the private
@@ -89,7 +88,7 @@ tests. Routes are relative to `/ui/:dc`.
 | `/intentions/:id` (edit) | ✅ 4 | ✅ 4 | both | Disabled pickers, Allow → Deny, Deny → Allow, cancel. |
 | Delete | ✅ 1 | ✅ 1 | both | |
 | Layer 7 permissions | ✅ 3 | — | both | |
-| Cross-namespace and cross-partition | — | — | ENT | `intentions-enterprise` scenario exists, no specs. |
+| Cross-namespace and cross-partition | ✅ 6 | — | ENT | `intentions-enterprise` scenario: namespace and partition pickers on both sides, create across a namespace and across a partition, and the list shows both. |
 
 ### Key/Value
 
@@ -107,15 +106,15 @@ tests. Routes are relative to `/ui/:dc`.
 | Restricted token hides actions | ✅ 6 | ✅ 1 | both | Read-only token: no Create, View instead of Edit, no Save or Delete. Also using a token from the list, logging out and back in. |
 | `/acls/auth-methods` | ✅ 3 | — | ENT | Sort and search. |
 | `/acls/auth-methods/:id` (method, binding rules) | ✅ 3 | — | ENT | |
-| `/acls/auth-methods/:id/nspace-rules` | — | — | ENT | |
+| `/acls/auth-methods/:id/nspace-rules` | ✅ 6 | — | ENT | `auth-methods-enterprise` scenario (JWT methods, no identity provider): rules in order, empty state, a namespace-scoped method, tab switching. |
 | OIDC login (SSO) | ✅ 1 | — | ENT | Real Dex round trip. |
 
 ### Admin partitions and namespaces (Enterprise)
 
 | Route | This package | Legacy | Edition | Notes |
 |---|---|---|---|---|
-| `/partitions` (list, edit, search) | — | ✅ 10 | ENT | Legacy uses the `default` partition only. `admin-partitions` scenario exists, no specs. |
-| `/namespaces` (list, create, edit, delete) | — | ✅ 12 | ENT | Includes create with role and policy. `namespaces` scenario exists, no specs. |
+| `/partitions` (list, create, edit, delete, search) | ✅ 14 | ✅ 10 | ENT | 54 seeded partitions, paged at 10. Search matches descriptions too. Deleting is asynchronous, so the delete test checks the API. |
+| `/namespaces` (list, create, edit, delete) | ✅ 14 (1 `fixme`) | ✅ 12 | ENT | Includes create with a role and a policy. Saving a namespace that lacks a policy or a role default (`default`, `security`) fails with a `map` error in the adapter; that spec is `fixme`. |
 
 ### App-wide flows
 
@@ -123,7 +122,7 @@ tests. Routes are relative to `/ui/:dc`.
 |---|---|---|---|---|
 | Token login and logout | ✅ 4 | ◐ | both | `acl` scenario: login prompt on ACL pages, log in, token shown in Settings, log out, invalid token. |
 | Datacenter switcher | ✅ 4 | — | both | `federation` scenario (two WAN-joined datacenters): both listed, Primary and Local badges, each shows its own services, switching keeps the page. |
-| Partition and namespace selectors | — | ✅ 2 | ENT | |
+| Partition and namespace selectors | ✅ 2 | ✅ 2 | ENT | Each selector's footer link leads to its list. |
 | `/settings` | ✅ 3 | — | both | Reached from the auth menu; Blocking Queries on by default. Turning it off and reloading is CE only: on the Enterprise binary the toggle throws a rendering error and isn't saved. |
 | Not found and error pages | ✅ 5 | — | both | Unknown page, node, service and datacenter; the logo leads back. |
 | Live updates (blocking queries) | ✅ 4 | — | both | `nodes` scenario: a node appearing, disappearing, changing health and gaining a service, without a reload. |
@@ -131,11 +130,7 @@ tests. Routes are relative to `/ui/:dc`.
 
 ## Port before removing the legacy suite
 
-Legacy coverage that this package doesn't have yet, and where it should go:
-
-1. **Namespaces** (12 tests): to the `namespaces` scenario.
-2. **Admin partitions** (10 tests): to the `admin-partitions` scenario, with
-   seeded partitions instead of `default` only.
+Everything in the legacy suite that isn't a stub is ported, including the 12 namespace and 10 admin partition tests.
 
 Don't port the 5 TODO stubs or the 3 empty files. ACL tokens, policies and roles, KV, node detail tabs,
 Overview server status and license, the services pages, intention form cases and the add-peer modal are ported. Both skipped legacy
@@ -146,8 +141,7 @@ tests are covered now (server fault tolerance; establishing and deleting a peer 
 - Overview: catalog health (hidden in the UI, see the matrix).
 - Enterprise: the Settings Blocking Queries toggle throws `VM BUG: Target must be set
   before attempting to jump` and isn't saved (the persistence test is tagged `@ce`).
-- Enterprise: cross-namespace and cross-partition intentions, auth method
-  namespace rules.
+- Enterprise: editing a namespace without a policy and a role default (UI bug, `fixme`).
 - App-wide: the unreachable-agent page, and live updates for pages other than
   the nodes list.
 
