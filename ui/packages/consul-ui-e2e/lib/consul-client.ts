@@ -153,6 +153,23 @@ export class ConsulClient {
     return this.json('GET', '/v1/catalog/nodes');
   }
 
+  /** Network coordinates of every node that has one (feeds the node Round trip time tab). */
+  async coordinateNodes(): Promise<Array<{ Node: string }>> {
+    return this.json('GET', '/v1/coordinate/nodes');
+  }
+
+  /** Autopilot's view of the servers (feeds the Overview Server status tab). */
+  async autopilotState(): Promise<{
+    Healthy: boolean;
+    FailureTolerance: number;
+    OptimisticFailureTolerance?: number;
+    Leader: string;
+    Voters: string[];
+    Servers: Record<string, { Name: string; Status: string; Healthy: boolean }>;
+  }> {
+    return this.json('GET', '/v1/operator/autopilot/state');
+  }
+
   /**
    * All intentions in `dc` (default dc1). No `ns` param: Consul OSS rejects
    * it outright on this endpoint ("Namespaces are a Consul Enterprise
@@ -511,6 +528,26 @@ export class ConsulClient {
       Key: entry.Key,
       Value: entry.Value == null ? null : Buffer.from(entry.Value, 'base64').toString('utf8'),
     }));
+  }
+
+  /**
+   * Delete `key`, or everything under it with `recurse`. Deleting a key that
+   * doesn't exist succeeds, so tests can call this unconditionally in cleanup.
+   */
+  async deleteKV(key: string, { recurse = false } = {}): Promise<void> {
+    await this.request('DELETE', `/v1/kv/${key}${recurse ? '?recurse=true' : ''}`);
+  }
+
+  /** The decoded value of a single key, or `undefined` if it doesn't exist. */
+  async kvValue(key: string): Promise<string | null | undefined> {
+    const headers: Record<string, string> = {};
+    if (this.token) headers['X-Consul-Token'] = this.token;
+
+    const res = await fetch(`${this.addr}/v1/kv/${key}`, { headers });
+    if (res.status === 404) return undefined;
+    if (!res.ok) throw new Error(`Consul GET /v1/kv/${key} -> ${res.status} ${res.statusText}`);
+    const [entry] = (await res.json()) as Array<{ Value: string | null }>;
+    return entry.Value == null ? null : Buffer.from(entry.Value, 'base64').toString('utf8');
   }
 
   // ── peering ─────────────────────────────────────────────────────────────
