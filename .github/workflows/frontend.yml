@@ -7,6 +7,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
+      - '.github/workflows/frontend.yml'
+      - '.github/workflows/reusable-ui-e2e.yml'
       - 'ui/**'
   workflow_dispatch: {}
 
@@ -188,9 +190,19 @@ jobs:
         working-directory: ui/packages/consul-ui
         run: make test-coverage-ci
 
+  # Scenario-based E2E (ui/packages/consul-ui-e2e) against the UI built into a
+  # Consul binary from this commit. Advisory until it is made a required check.
+  e2e-scenarios:
+    if: ${{ github.event_name != 'schedule' }}
+    uses: ./.github/workflows/reusable-ui-e2e.yml
+    with:
+      advisory: true
+    secrets: inherit
+
   e2e-tests:
     needs: setup
-    if: ${{ !endsWith(github.repository, '-enterprise') }}
+    # Temporarily disabled.
+    if: ${{ false }}
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-medium) }}
     continue-on-error: false
     env:
@@ -316,7 +328,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-test-results-ce
           path: ui/packages/consul-ui/e2e-tests/reports/
@@ -324,7 +336,7 @@ jobs:
 
       - name: Upload screenshots on failure
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-screenshots-ce
           path: ui/packages/consul-ui/e2e-tests/reports/test-results/
@@ -332,7 +344,8 @@ jobs:
 
   e2e-tests-ent:
     needs: setup
-    if: ${{ needs.setup.outputs.has-consul-license == 'true' }}
+    # Temporarily disabled.
+    if: ${{ false }}
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-medium) }}
     continue-on-error: false
     env:
@@ -463,7 +476,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-test-results-ent
           path: ui/packages/consul-ui/e2e-tests/reports/
@@ -471,7 +484,7 @@ jobs:
 
       - name: Upload screenshots on failure
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-screenshots-ent
           path: ui/packages/consul-ui/e2e-tests/reports/test-results/

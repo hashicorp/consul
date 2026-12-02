@@ -109,6 +109,7 @@ type serviceLookup struct {
 	MaxRecursionLevel int
 	Connect           bool
 	Ingress           bool
+	APIGateway        bool
 	PortName          string //Only applicable for SRV records
 	acl.EnterpriseMeta
 }
@@ -382,6 +383,10 @@ func serviceNodeCanonicalDNSName(sn *structs.ServiceNode, domain string) string 
 
 func serviceIngressDNSName(service, datacenter, domain string, entMeta *acl.EnterpriseMeta) string {
 	return serviceCanonicalDNSName(service, "ingress", datacenter, domain, entMeta)
+}
+
+func serviceAPIGatewayDNSName(service, datacenter, domain string, entMeta *acl.EnterpriseMeta) string {
+	return serviceCanonicalDNSName(service, "api-gateway", datacenter, domain, entMeta)
 }
 
 // getResponseDomain returns alt-domain if it is configured and request is made with alt-domain,
@@ -790,7 +795,7 @@ func (d *DNSServer) dispatch(remoteAddr net.Addr, req, resp *dns.Msg, cfg *dnsRe
 	done := false
 	for i := len(labels) - 1; i >= 0 && !done; i-- {
 		switch labels[i] {
-		case "service", "connect", "virtual", "ingress", "node", "query", "addr":
+		case "service", "connect", "virtual", "ingress", "api-gateway", "node", "query", "addr":
 			queryParts = labels[:i]
 			querySuffixes = labels[i+1:]
 			queryKind = labels[i]
@@ -1000,6 +1005,30 @@ func (d *DNSServer) dispatch(remoteAddr net.Addr, req, resp *dns.Msg, cfg *dnsRe
 			EnterpriseMeta:    locality.EnterpriseMeta,
 		}
 		// name.ingress.consul
+		return d.handleServiceQuery(cfg, lookup, req, resp)
+
+	case "api-gateway":
+		if len(queryParts) < 1 {
+			return invalid()
+		}
+
+		locality, ok := d.parseLocality(querySuffixes, cfg)
+		if !ok {
+			return invalid()
+		}
+
+		// Peering is not currently supported for api-gateway queries, mirroring
+		// the behavior of ingress queries.
+		lookup := serviceLookup{
+			Datacenter:        locality.effectiveDatacenter(d.agent.config.Datacenter),
+			Service:           queryParts[len(queryParts)-1],
+			Connect:           false,
+			Ingress:           false,
+			APIGateway:        true,
+			MaxRecursionLevel: maxRecursionLevel,
+			EnterpriseMeta:    locality.EnterpriseMeta,
+		}
+		// name.api-gateway.consul
 		return d.handleServiceQuery(cfg, lookup, req, resp)
 
 	case "node":
@@ -1274,9 +1303,14 @@ func encodeKVasRFC1464(key, value string) (txt string) {
 
 // indexRRs populates a map which indexes a given list of RRs by name. NOTE that
 // the names are all squashed to lower case so we can perform case-insensitive
-// lookups; the RRs are not modified.
+// lookups; the RRs are not modified. The EDNS OPT pseudo-RR is skipped: it is
+// not glue for any name (its owner is the root), and syncExtra carries it over
+// separately.
 func indexRRs(rrs []dns.RR, index map[string]dns.RR) {
 	for _, rr := range rrs {
+		if rr.Header().Rrtype == dns.TypeOPT {
+			continue
+		}
 		name := strings.ToLower(rr.Header().Name)
 		if _, ok := index[name]; !ok {
 			index[name] = rr
@@ -1288,9 +1322,16 @@ func indexRRs(rrs []dns.RR, index map[string]dns.RR) {
 // minimal set needed to cover the answer data. A pre-made index of RRs is given
 // so that can be re-used between calls. This assumes that the extra data is
 // only used to provide info for SRV records. If that's not the case, then this
-// will wipe out any additional data.
+// will wipe out any additional data, except for the EDNS OPT pseudo-RR.
+//
+// The OPT record is always kept: RFC 6891 sections 6.1.1 and 7 require it in
+// every reply to a request that carried one, including truncated replies, and
+// a resolver that gets a reply without it may stop using EDNS for this server.
+// Keeping it here also means the trim loops count its size (and any ECS option)
+// when they call resp.Len().
 func syncExtra(index map[string]dns.RR, resp *dns.Msg) {
-	extra := make([]dns.RR, 0, len(resp.Answer))
+	opt := resp.IsEdns0()
+	extra := make([]dns.RR, 0, len(resp.Answer)+1)
 	resolved := make(map[string]struct{}, len(resp.Answer))
 	for _, ansRR := range resp.Answer {
 		srv, ok := ansRR.(*dns.SRV)
@@ -1317,6 +1358,9 @@ func syncExtra(index map[string]dns.RR, resp *dns.Msg) {
 				goto RESOLVE
 			}
 		}
+	}
+	if opt != nil {
+		extra = append(extra, opt)
 	}
 	resp.Extra = extra
 }
@@ -1510,6 +1554,7 @@ func (d *DNSServer) lookupServiceNodes(cfg *dnsRequestConfig, lookup serviceLook
 		SamenessGroup:    lookup.SamenessGroup,
 		Connect:          lookup.Connect,
 		Ingress:          lookup.Ingress,
+		APIGateway:       lookup.APIGateway,
 		Datacenter:       lookup.Datacenter,
 		ServiceName:      lookup.Service,
 		ServiceTags:      serviceTags,

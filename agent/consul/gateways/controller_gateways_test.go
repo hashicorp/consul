@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/go-hclog"
@@ -1644,6 +1646,10 @@ func TestAPIGatewayController(t *testing.T) {
 		initialEntries []structs.ConfigEntry
 		finalEntries   []structs.ConfigEntry
 		enqueued       []controller.Request
+		// skipBoundConfigSync opts a case out of syncExpectedBoundListenerConfig.
+		// Set it when the reconciler is expected to leave the bound entry
+		// untouched, so its listener config legitimately stays as seeded.
+		skipBoundConfigSync bool
 	}{
 		"gateway-no-routes": {
 			requests: []controller.Request{{
@@ -1729,6 +1735,9 @@ func TestAPIGatewayController(t *testing.T) {
 			},
 		},
 		"tcp-route-not-accepted-bind": {
+			// The gateway is never accepted, so the route does not bind and the
+			// bound entry is never written; it keeps its seeded listener config.
+			skipBoundConfigSync: true,
 			requests: []controller.Request{{
 				Kind: structs.TCPRoute,
 				Name: "tcp-route",
@@ -4141,6 +4150,149 @@ func TestAPIGatewayController(t *testing.T) {
 				Meta: defaultMeta,
 			}},
 		},
+		"trigger-gateway-file-system-certificates": {
+			requests: []controller.Request{{
+				Kind: structs.FileSystemCertificate,
+				Name: "certificate",
+				Meta: defaultMeta,
+			}},
+			initialEntries: []structs.ConfigEntry{
+				&structs.APIGatewayConfigEntry{
+					Kind:           structs.APIGateway,
+					Name:           "gateway",
+					EnterpriseMeta: *defaultMeta,
+					Listeners: []structs.APIGatewayListener{{
+						Name: "http-listener",
+						Port: 80,
+						TLS: structs.APIGatewayTLSConfiguration{
+							Certificates: []structs.ResourceReference{{
+								Kind: structs.FileSystemCertificate,
+								Name: "certificate",
+							}},
+						},
+					}},
+				},
+				&structs.APIGatewayConfigEntry{
+					Kind:           structs.APIGateway,
+					Name:           "gateway-two",
+					EnterpriseMeta: *defaultMeta,
+					Listeners: []structs.APIGatewayListener{{
+						Name: "http-listener",
+						Port: 80,
+						TLS: structs.APIGatewayTLSConfiguration{
+							Certificates: []structs.ResourceReference{{
+								Kind: structs.FileSystemCertificate,
+								Name: "certificate",
+							}},
+						},
+					}},
+				},
+				&structs.FileSystemCertificateConfigEntry{
+					Kind:           structs.FileSystemCertificate,
+					Name:           "certificate",
+					Certificate:    "certs/cert.pem",
+					PrivateKey:     "certs/key.pem",
+					EnterpriseMeta: *defaultMeta,
+				},
+			},
+			finalEntries: []structs.ConfigEntry{
+				&structs.APIGatewayConfigEntry{
+					Kind:           structs.APIGateway,
+					Name:           "gateway",
+					EnterpriseMeta: *defaultMeta,
+					Listeners: []structs.APIGatewayListener{{
+						Name: "http-listener",
+						Port: 80,
+						TLS: structs.APIGatewayTLSConfiguration{
+							Certificates: []structs.ResourceReference{{
+								Kind: structs.FileSystemCertificate,
+								Name: "certificate",
+							}},
+						},
+					}},
+				},
+				&structs.APIGatewayConfigEntry{
+					Kind:           structs.APIGateway,
+					Name:           "gateway-two",
+					EnterpriseMeta: *defaultMeta,
+					Listeners: []structs.APIGatewayListener{{
+						Name: "http-listener",
+						Port: 80,
+						TLS: structs.APIGatewayTLSConfiguration{
+							Certificates: []structs.ResourceReference{{
+								Kind: structs.FileSystemCertificate,
+								Name: "certificate",
+							}},
+						},
+					}},
+				},
+				&structs.FileSystemCertificateConfigEntry{
+					Kind:           structs.FileSystemCertificate,
+					Name:           "certificate",
+					Certificate:    "certs/cert.pem",
+					PrivateKey:     "certs/key.pem",
+					EnterpriseMeta: *defaultMeta,
+				},
+			},
+			enqueued: []controller.Request{{
+				Kind: structs.APIGateway,
+				Name: "gateway",
+				Meta: defaultMeta,
+			}, {
+				Kind: structs.APIGateway,
+				Name: "gateway-two",
+				Meta: defaultMeta,
+			}},
+		},
+		// A delete event carries the deleted entry but the entry is gone from the
+		// store by the time the request is reconciled. Referencing gateways must
+		// still be enqueued so they can report the certificate as missing.
+		"trigger-gateway-file-system-certificate-deleted": {
+			requests: []controller.Request{{
+				Kind: structs.FileSystemCertificate,
+				Name: "certificate",
+				Meta: defaultMeta,
+			}},
+			initialEntries: []structs.ConfigEntry{
+				&structs.APIGatewayConfigEntry{
+					Kind:           structs.APIGateway,
+					Name:           "gateway",
+					EnterpriseMeta: *defaultMeta,
+					Listeners: []structs.APIGatewayListener{{
+						Name: "http-listener",
+						Port: 80,
+						TLS: structs.APIGatewayTLSConfiguration{
+							Certificates: []structs.ResourceReference{{
+								Kind: structs.FileSystemCertificate,
+								Name: "certificate",
+							}},
+						},
+					}},
+				},
+			},
+			finalEntries: []structs.ConfigEntry{
+				&structs.APIGatewayConfigEntry{
+					Kind:           structs.APIGateway,
+					Name:           "gateway",
+					EnterpriseMeta: *defaultMeta,
+					Listeners: []structs.APIGatewayListener{{
+						Name: "http-listener",
+						Port: 80,
+						TLS: structs.APIGatewayTLSConfiguration{
+							Certificates: []structs.ResourceReference{{
+								Kind: structs.FileSystemCertificate,
+								Name: "certificate",
+							}},
+						},
+					}},
+				},
+			},
+			enqueued: []controller.Request{{
+				Kind: structs.APIGateway,
+				Name: "gateway",
+				Meta: defaultMeta,
+			}},
+		},
 	} {
 		tc := tc
 		t.Run(name, func(t *testing.T) {
@@ -4203,6 +4355,10 @@ func TestAPIGatewayController(t *testing.T) {
 
 			for _, req := range tc.requests {
 				require.NoError(t, reconciler.Reconcile(ctx, req))
+			}
+
+			if !tc.skipBoundConfigSync {
+				syncExpectedBoundListenerConfig(tc.finalEntries, tc.initialEntries)
 			}
 
 			_, entries, err := fsm.State().ConfigEntries(nil, acl.WildcardEnterpriseMeta())
@@ -4289,6 +4445,258 @@ func TestNewAPIGatewayController(t *testing.T) {
 	require.NotNil(t, NewAPIGatewayController(fsm, publisher, updater, hclog.Default()))
 }
 
+// serializedWriter hands out strictly increasing raft indexes and serializes
+// writes to the state store. The test goroutine and the controller's Updater
+// both write to the same store, and the controller drops events whose index is
+// not greater than the last one it saw, so the two must not interleave.
+type serializedWriter struct {
+	mu    sync.Mutex
+	index uint64
+}
+
+func (w *serializedWriter) write(fn func(idx uint64) error) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.index++
+	return fn(w.index)
+}
+
+// gatewayStatusRecorder keeps a deep copy of the most recent status the
+// controller persisted for each gateway. The reconciler mutates the entry it
+// read from the state store in place before persisting it, so reading the
+// stored entry from the test goroutine would race with the controller. A copy
+// taken inside the Updater callback runs on the controller goroutine and is safe.
+type gatewayStatusRecorder struct {
+	mu       sync.Mutex
+	statuses map[string]structs.Status
+}
+
+func (r *gatewayStatusRecorder) record(entry structs.ControlledConfigEntry) {
+	if gateway, ok := entry.(*structs.APIGatewayConfigEntry); ok {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.statuses == nil {
+			r.statuses = map[string]structs.Status{}
+		}
+		r.statuses[gateway.Name] = *gateway.Status.DeepCopy()
+	}
+}
+
+func (r *gatewayStatusRecorder) conditions(name string) []structs.Condition {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.statuses[name].Conditions
+}
+
+// requireGatewayConditionsEventually polls the recorded gateway status until
+// every expected condition is present (same type, resource, status, reason and
+// message), and fails with the last observed conditions if that never happens.
+func requireGatewayConditionsEventually(t *testing.T, recorder *gatewayStatusRecorder, name string, expected ...structs.Condition) {
+	t.Helper()
+
+	var observed []structs.Condition
+	matches := func() bool {
+		observed = recorder.conditions(name)
+
+		for _, want := range expected {
+			want := want
+			found := false
+			for _, got := range observed {
+				got := got
+				if got.IsCondition(&want) && got.IsSame(&want) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
+		}
+		return true
+	}
+
+	if !assert.Eventually(t, matches, 5*time.Second, 20*time.Millisecond) {
+		summarize := func(conditions []structs.Condition) string {
+			out := ""
+			for _, c := range conditions {
+				out += fmt.Sprintf("\n  %s=%s reason=%s message=%q resource=%v", c.Type, c.Status, c.Reason, c.Message, c.Resource)
+			}
+			return out
+		}
+		t.Fatalf("gateway %q never reached the expected conditions\nexpected:%s\nlast observed:%s",
+			name, summarize(expected), summarize(observed))
+	}
+}
+
+// TestAPIGatewayController_CertificateReconcile is an end-to-end regression test
+// that runs the real controller returned by NewAPIGatewayController against a
+// real event publisher and state store. It verifies that creating and deleting
+// a certificate that a TLS listener references causes the gateway to be
+// re-reconciled without the gateway itself being re-applied.
+//
+// The inline-certificate subtest is a control: it exercises the identical flow
+// for the certificate kind the controller has always subscribed to.
+func TestAPIGatewayController_CertificateReconcile(t *testing.T) {
+	t.Parallel()
+
+	defaultMeta := acl.DefaultEnterpriseMeta()
+
+	for name, tc := range map[string]struct {
+		kind string
+		cert func(name string) structs.ConfigEntry
+	}{
+		"file-system-certificate": {
+			kind: structs.FileSystemCertificate,
+			cert: func(name string) structs.ConfigEntry {
+				return &structs.FileSystemCertificateConfigEntry{
+					Kind:           structs.FileSystemCertificate,
+					Name:           name,
+					Certificate:    "certs/" + name + ".pem",
+					PrivateKey:     "certs/" + name + "-key.pem",
+					EnterpriseMeta: *defaultMeta,
+				}
+			},
+		},
+		"inline-certificate-control": {
+			kind: structs.InlineCertificate,
+			cert: func(name string) structs.ConfigEntry {
+				return &structs.InlineCertificateConfigEntry{
+					Kind:           structs.InlineCertificate,
+					Name:           name,
+					EnterpriseMeta: *defaultMeta,
+				}
+			},
+		},
+	} {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+
+			publisher := stream.NewEventPublisher(1 * time.Millisecond)
+			go publisher.Run(ctx)
+
+			fsm := fsm.NewFromDeps(fsm.Deps{
+				Logger: hclog.New(nil),
+				NewStateStore: func() *state.Store {
+					return state.NewStateStoreWithEventPublisher(nil, publisher)
+				},
+				Publisher:      publisher,
+				StorageBackend: fsm.NullStorageBackend,
+			})
+			store := fsm.State()
+
+			writer := &serializedWriter{}
+			recorder := &gatewayStatusRecorder{}
+			updater := &Updater{
+				UpdateWithStatus: func(entry structs.ControlledConfigEntry) error {
+					recorder.record(entry)
+					return writer.write(func(idx uint64) error {
+						_, err := store.EnsureConfigEntryWithStatusCAS(idx, entry.GetRaftIndex().ModifyIndex, entry)
+						return err
+					})
+				},
+				Update: func(entry structs.ConfigEntry) error {
+					return writer.write(func(idx uint64) error {
+						_, err := store.EnsureConfigEntryCAS(idx, entry.GetRaftIndex().ModifyIndex, entry)
+						return err
+					})
+				},
+				Delete: func(entry structs.ConfigEntry) error {
+					return writer.write(func(idx uint64) error {
+						_, err := store.DeleteConfigEntryCAS(idx, entry.GetRaftIndex().ModifyIndex, entry)
+						return err
+					})
+				},
+			}
+
+			// Run the real controller exactly as the server does (leader_connect.go).
+			controllerDone := make(chan struct{})
+			go func() {
+				defer close(controllerDone)
+				_ = NewAPIGatewayController(fsm, publisher, updater, hclog.NewNullLogger()).Run(ctx)
+			}()
+			t.Cleanup(func() {
+				cancel()
+				<-controllerDone
+			})
+
+			const gatewayName = "api-gateway"
+			listenerRef := structs.ResourceReference{
+				Kind:           structs.APIGateway,
+				Name:           gatewayName,
+				SectionName:    "https",
+				EnterpriseMeta: *defaultMeta,
+			}
+			notFound := func(certName string) structs.Condition {
+				return invalidCertificate(listenerRef, fmt.Errorf("certificate %q not found", certName))
+			}
+			putCert := func(certName string) {
+				t.Helper()
+				require.NoError(t, writer.write(func(idx uint64) error {
+					return store.EnsureConfigEntry(idx, tc.cert(certName))
+				}))
+			}
+
+			// Both certificates are referenced by the same listener. The listener's
+			// ResolvedRefs condition is a single condition, so when more than one
+			// certificate is missing it reports the last missing one in listener
+			// order (matching the customer report, which shows "second-cert").
+			gateway := &structs.APIGatewayConfigEntry{
+				Kind:           structs.APIGateway,
+				Name:           gatewayName,
+				EnterpriseMeta: *defaultMeta,
+				Listeners: []structs.APIGatewayListener{{
+					Name:     "https",
+					Port:     443,
+					Protocol: structs.ListenerProtocolHTTP,
+					TLS: structs.APIGatewayTLSConfiguration{
+						Certificates: []structs.ResourceReference{
+							{Kind: tc.kind, Name: "first-cert", EnterpriseMeta: *defaultMeta},
+							{Kind: tc.kind, Name: "second-cert", EnterpriseMeta: *defaultMeta},
+						},
+					},
+				}},
+			}
+
+			// Step 1: the gateway is written before any certificate exists.
+			require.NoError(t, writer.write(func(idx uint64) error {
+				return store.EnsureConfigEntry(idx, gateway)
+			}))
+			requireGatewayConditionsEventually(t, recorder, gatewayName,
+				invalidCertificates(),
+				notFound("second-cert"),
+			)
+
+			// Step 2: create second-cert. The gateway must be re-reconciled on its own
+			// and stop reporting second-cert as missing; first-cert is still missing.
+			putCert("second-cert")
+			requireGatewayConditionsEventually(t, recorder, gatewayName,
+				invalidCertificates(),
+				notFound("first-cert"),
+			)
+
+			// Step 3: create first-cert. Nothing is missing any more.
+			putCert("first-cert")
+			requireGatewayConditionsEventually(t, recorder, gatewayName,
+				gatewayAccepted(),
+				resolvedRefs(listenerRef),
+			)
+
+			// Step 4: delete a certificate. The gateway must flip back to invalid.
+			require.NoError(t, writer.write(func(idx uint64) error {
+				return store.DeleteConfigEntry(idx, tc.kind, "first-cert", defaultMeta)
+			}))
+			requireGatewayConditionsEventually(t, recorder, gatewayName,
+				invalidCertificates(),
+				notFound("first-cert"),
+			)
+		})
+	}
+}
+
 type noopController struct {
 	triggers map[controller.Request]struct{}
 	enqueued []controller.Request
@@ -4315,4 +4723,351 @@ func (n *noopController) RemoveTrigger(request controller.Request) {
 
 func (n *noopController) Enqueue(requests ...controller.Request) {
 	n.enqueued = append(n.enqueued, requests...)
+}
+
+// syncExpectedBoundListenerConfig copies listener configuration from the
+// APIGateway fixtures onto the expected BoundAPIGateway fixtures. The
+// reconciler's contract is that a bound listener mirrors its parent gateway
+// listener's configuration, so deriving the expectation from the gateway
+// fixture keeps these table entries focused on route and certificate binding
+// while still asserting the mirrored config via IsSame.
+//
+// Listeners are collected per gateway/listener name across every source, with
+// the first source winning. Sources are passed initial-entries-first because
+// the reconciler never rewrites an APIGateway's listeners, so the seeded entry
+// is the source of truth; many finalEntries fixtures declare the gateway only
+// to assert status and elide or partially restate its listeners.
+func syncExpectedBoundListenerConfig(expected []structs.ConfigEntry, gatewaySources ...[]structs.ConfigEntry) {
+	type listenerKey struct {
+		gateway structs.ServiceID
+		name    string
+	}
+
+	listeners := map[listenerKey]structs.APIGatewayListener{}
+	for _, source := range append(gatewaySources, expected) {
+		for _, entry := range source {
+			gateway, ok := entry.(*structs.APIGatewayConfigEntry)
+			if !ok {
+				continue
+			}
+			id := structs.NewServiceID(gateway.Name, &gateway.EnterpriseMeta)
+			for _, listener := range gateway.Listeners {
+				key := listenerKey{gateway: id, name: listener.Name}
+				if _, ok := listeners[key]; !ok {
+					listeners[key] = listener
+				}
+			}
+		}
+	}
+
+	for _, entry := range expected {
+		bound, ok := entry.(*structs.BoundAPIGatewayConfigEntry)
+		if !ok {
+			continue
+		}
+		id := structs.NewServiceID(bound.Name, &bound.EnterpriseMeta)
+		for i := range bound.Listeners {
+			listener, ok := listeners[listenerKey{gateway: id, name: bound.Listeners[i].Name}]
+			if !ok {
+				continue
+			}
+			bound.Listeners[i].SetConfigFromListener(listener)
+		}
+	}
+}
+
+// TestAPIGatewayControllerBoundListenerConfigStaleness is a regression test for
+// the bound listener configuration fields being effectively write-once.
+//
+// BoundAPIGatewayListener carries a copy of its parent APIGatewayListener's
+// configuration. That copy was previously only ever set when the bound entry
+// was first created: BoundAPIGatewayListener.IsSame ignored the copied fields,
+// so the gateway reconcile path decided nothing had changed and skipped the
+// write, while the route reconcile path wrote back the stored entry verbatim.
+//
+// The practical effect was that a gateway whose bound entry was created before
+// these fields existed (i.e. any gateway that survived an upgrade) was left
+// with Port 0 and an empty Protocol forever, and the only remedy was deleting
+// and recreating the gateway.
+func TestAPIGatewayControllerBoundListenerConfigStaleness(t *testing.T) {
+	t.Parallel()
+
+	defaultMeta := acl.DefaultEnterpriseMeta()
+
+	gateway := func(port int, protocol structs.APIGatewayListenerProtocol) *structs.APIGatewayConfigEntry {
+		return &structs.APIGatewayConfigEntry{
+			Kind:           structs.APIGateway,
+			Name:           "gateway",
+			EnterpriseMeta: *defaultMeta,
+			Listeners: []structs.APIGatewayListener{{
+				Name:     "listener",
+				Port:     port,
+				Protocol: protocol,
+			}},
+			Status: structs.Status{
+				Conditions: []structs.Condition{
+					gatewayAccepted(),
+					gatewayListenerNoConflicts(structs.ResourceReference{
+						Kind:           structs.APIGateway,
+						Name:           "gateway",
+						SectionName:    "listener",
+						EnterpriseMeta: *defaultMeta,
+					}),
+				},
+			},
+		}
+	}
+
+	// staleBound models a bound entry written before the configuration fields
+	// were introduced: it has the binding state but no listener config.
+	staleBound := func() *structs.BoundAPIGatewayConfigEntry {
+		return &structs.BoundAPIGatewayConfigEntry{
+			Kind:           structs.BoundAPIGateway,
+			Name:           "gateway",
+			EnterpriseMeta: *defaultMeta,
+			Listeners: []structs.BoundAPIGatewayListener{{
+				Name: "listener",
+			}},
+		}
+	}
+
+	route := &structs.TCPRouteConfigEntry{
+		Kind:           structs.TCPRoute,
+		Name:           "tcp-route",
+		EnterpriseMeta: *defaultMeta,
+		Services:       []structs.TCPService{{Name: "tcp-upstream"}},
+		Parents: []structs.ResourceReference{{
+			Kind:           structs.APIGateway,
+			Name:           "gateway",
+			EnterpriseMeta: *defaultMeta,
+		}},
+		// A route only binds once it has been accepted.
+		Status: structs.Status{
+			Conditions: []structs.Condition{routeAccepted()},
+		},
+	}
+
+	for name, tc := range map[string]struct {
+		initialEntries []structs.ConfigEntry
+		request        controller.Request
+		// assertSubsequentChange is only set for the gateway reconcile path.
+		// The route path deliberately writes the bound entry only when route
+		// binding actually changes, so a config-only edit does not trigger a
+		// write there; its contract is just to never resurrect stale config.
+		assertSubsequentChange bool
+	}{
+		"gateway reconcile repairs a bound entry with no listener config": {
+			assertSubsequentChange: true,
+			initialEntries: []structs.ConfigEntry{
+				gateway(8443, structs.ListenerProtocolTCP),
+				staleBound(),
+			},
+			request: controller.Request{
+				Kind: structs.APIGateway,
+				Name: "gateway",
+				Meta: defaultMeta,
+			},
+		},
+		"route reconcile does not write back stale listener config": {
+			initialEntries: []structs.ConfigEntry{
+				gateway(8443, structs.ListenerProtocolTCP),
+				staleBound(),
+				route,
+			},
+			request: controller.Request{
+				Kind: structs.TCPRoute,
+				Name: "tcp-route",
+				Meta: defaultMeta,
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+
+			publisher := stream.NewEventPublisher(1 * time.Millisecond)
+			go publisher.Run(ctx)
+
+			fsm := fsm.NewFromDeps(fsm.Deps{
+				Logger: hclog.New(nil),
+				NewStateStore: func() *state.Store {
+					return state.NewStateStoreWithEventPublisher(nil, publisher)
+				},
+				Publisher:      publisher,
+				StorageBackend: fsm.NullStorageBackend,
+			})
+
+			var index uint64
+			updater := &Updater{
+				UpdateWithStatus: func(entry structs.ControlledConfigEntry) error {
+					index++
+					_, err := fsm.State().EnsureConfigEntryWithStatusCAS(index, entry.GetRaftIndex().ModifyIndex, entry)
+					return err
+				},
+				Update: func(entry structs.ConfigEntry) error {
+					index++
+					_, err := fsm.State().EnsureConfigEntryCAS(index, entry.GetRaftIndex().ModifyIndex, entry)
+					return err
+				},
+				Delete: func(entry structs.ConfigEntry) error {
+					index++
+					_, err := fsm.State().DeleteConfigEntryCAS(index, entry.GetRaftIndex().ModifyIndex, entry)
+					return err
+				},
+			}
+
+			for _, entry := range tc.initialEntries {
+				if controlled, ok := entry.(structs.ControlledConfigEntry); ok {
+					require.NoError(t, updater.UpdateWithStatus(controlled))
+					continue
+				}
+				require.NoError(t, updater.Update(entry))
+			}
+
+			reconciler := apiGatewayReconciler{
+				fsm:        fsm,
+				logger:     hclog.Default(),
+				updater:    updater,
+				controller: &noopController{triggers: make(map[controller.Request]struct{})},
+			}
+
+			readBoundListener := func() structs.BoundAPIGatewayListener {
+				_, entry, err := fsm.State().ConfigEntry(nil, structs.BoundAPIGateway, "gateway", defaultMeta)
+				require.NoError(t, err)
+				require.NotNil(t, entry)
+				bound := entry.(*structs.BoundAPIGatewayConfigEntry)
+				require.Len(t, bound.Listeners, 1)
+				return bound.Listeners[0]
+			}
+
+			// Sanity check that the seeded entry really is stale, otherwise the
+			// assertions below would pass without exercising anything.
+			seeded := readBoundListener()
+			require.Zero(t, seeded.Port)
+			require.Empty(t, seeded.Protocol)
+
+			require.NoError(t, reconciler.Reconcile(ctx, tc.request))
+
+			repaired := readBoundListener()
+			require.Equal(t, 8443, repaired.Port)
+			require.Equal(t, structs.ListenerProtocolTCP, repaired.Protocol)
+
+			if !tc.assertSubsequentChange {
+				return
+			}
+
+			// A subsequent configuration change must also propagate, rather
+			// than the first successful write becoming the new permanent state.
+			_, current, err := fsm.State().ConfigEntry(nil, structs.APIGateway, "gateway", defaultMeta)
+			require.NoError(t, err)
+			changed := gateway(9443, structs.ListenerProtocolTCP)
+			// Carry the current index forward so the CAS write is not a no-op.
+			changed.RaftIndex = *current.GetRaftIndex()
+			require.NoError(t, updater.UpdateWithStatus(changed))
+			require.NoError(t, reconciler.Reconcile(ctx, tc.request))
+
+			updated := readBoundListener()
+			require.Equal(t, 9443, updated.Port)
+		})
+	}
+}
+
+// asyncTriggerController runs triggers in their own goroutine, as the real
+// controller does, so races between a trigger and the reconciler are observable.
+type asyncTriggerController struct {
+	noopController
+	wg     sync.WaitGroup
+	cancel context.CancelFunc
+	ctx    context.Context
+}
+
+func (c *asyncTriggerController) AddTrigger(_ controller.Request, trigger func(ctx context.Context) error) {
+	c.wg.Add(1)
+	go func() {
+		defer c.wg.Done()
+		// Repeatedly invoke the trigger with an already-cancelled context so it
+		// returns immediately after iterating the watch set, maximising overlap
+		// with any concurrent writes made by the reconciler.
+		cancelled, cancel := context.WithCancel(context.Background())
+		cancel()
+		for c.ctx.Err() == nil {
+			_ = trigger(cancelled)
+		}
+	}()
+}
+
+// TestAPIGatewayControllerRouteTriggerDoesNotRaceWithWatchSet verifies that the
+// watch set handed to AddTrigger is no longer modified by the reconciler. It is
+// meaningful under -race: the trigger iterates the watch set concurrently.
+func TestAPIGatewayControllerRouteTriggerDoesNotRaceWithWatchSet(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	publisher := stream.NewEventPublisher(1 * time.Millisecond)
+	go publisher.Run(ctx)
+
+	fsm := fsm.NewFromDeps(fsm.Deps{
+		Logger: hclog.New(nil),
+		NewStateStore: func() *state.Store {
+			return state.NewStateStoreWithEventPublisher(nil, publisher)
+		},
+		Publisher:      publisher,
+		StorageBackend: fsm.NullStorageBackend,
+	})
+
+	updater := &Updater{
+		UpdateWithStatus: func(entry structs.ControlledConfigEntry) error { return nil },
+		Update:           func(entry structs.ConfigEntry) error { return nil },
+		Delete:           func(entry structs.ConfigEntry) error { return nil },
+	}
+
+	defaultMeta := acl.DefaultEnterpriseMeta()
+	services := make([]structs.TCPService, 50)
+	for i := range services {
+		name := fmt.Sprintf("upstream-%d", i)
+		services[i] = structs.TCPService{Name: name}
+		// Real entries give each service its own watch channel, so every
+		// discovery chain read adds new members to the watch set.
+		require.NoError(t, fsm.State().EnsureConfigEntry(uint64(i+2), &structs.ServiceResolverConfigEntry{
+			Kind:           structs.ServiceResolver,
+			Name:           name,
+			EnterpriseMeta: *defaultMeta,
+		}))
+		require.NoError(t, fsm.State().EnsureConfigEntry(uint64(i+100), &structs.ServiceConfigEntry{
+			Kind:           structs.ServiceDefaults,
+			Name:           name,
+			EnterpriseMeta: *defaultMeta,
+			Protocol:       "tcp",
+		}))
+	}
+	route := &structs.TCPRouteConfigEntry{
+		Kind:           structs.TCPRoute,
+		Name:           "tcp-route",
+		EnterpriseMeta: *defaultMeta,
+		Services:       services,
+	}
+	err := fsm.State().EnsureConfigEntry(1, route)
+	require.NoError(t, err)
+
+	triggerCtx, triggerCancel := context.WithCancel(ctx)
+	ctrl := &asyncTriggerController{ctx: triggerCtx, cancel: triggerCancel}
+	ctrl.triggers = make(map[controller.Request]struct{})
+
+	reconciler := apiGatewayReconciler{
+		fsm:        fsm,
+		logger:     hclog.NewNullLogger(),
+		updater:    updater,
+		controller: ctrl,
+	}
+
+	for i := 0; i < 20; i++ {
+		require.NoError(t, reconciler.Reconcile(ctx, controller.Request{
+			Kind: structs.TCPRoute,
+			Name: "tcp-route",
+			Meta: defaultMeta,
+		}))
+	}
+
+	triggerCancel()
+	ctrl.wg.Wait()
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/netutil"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
@@ -670,6 +671,115 @@ func TestDNS_IngressServiceLookup(t *testing.T) {
 			require.Equal(t, question, cnameRec.Hdr.Name)
 			require.Equal(t, uint32(0), cnameRec.Hdr.Ttl)
 			require.Equal(t, "127.0.0.1", cnameRec.A.String())
+		})
+	}
+}
+
+// TestDNS_APIGatewayServiceLookup verifies that a service fronted by an API
+// gateway resolves at "<service>.api-gateway.consul" to the gateway node, the
+// API gateway analog of TestDNS_IngressServiceLookup.
+//
+// The API gateway mapping is materialized by the controller from the
+// bound-api-gateway entry. To keep this test deterministic and independent of
+// controller timing, the gateway service instance and the
+// api-gateway/http-route/bound-api-gateway config entries are written directly
+// to the server's state store.
+func TestDNS_APIGatewayServiceLookup(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	server, ok := a.delegate.(*consul.Server)
+	require.True(t, ok)
+	store := server.FSM().State()
+
+	// Monotonically increasing index for direct state-store writes. The exact
+	// values need not align with the live server's Raft index: indexUpdateMaxTxn
+	// never lowers a table's max index, and DNS reads are non-blocking and return
+	// the current table contents regardless.
+	var idx uint64
+	next := func() uint64 { idx++; return idx }
+
+	// Register a node hosting the API gateway service instance. Its node address
+	// is what DNS returns for the fronted service.
+	require.NoError(t, store.EnsureNode(next(), &structs.Node{
+		Node:    "apigw-node",
+		Address: "127.0.0.1",
+	}))
+	require.NoError(t, store.EnsureService(next(), "apigw-node", &structs.NodeService{
+		Kind:    structs.ServiceKindAPIGateway,
+		ID:      "api-gw",
+		Service: "api-gw",
+		Port:    8443,
+	}))
+
+	// Default the mesh protocol to http so the http-route is valid.
+	require.NoError(t, store.EnsureConfigEntry(next(), &structs.ProxyConfigEntry{
+		Kind:   structs.ProxyDefaults,
+		Name:   structs.ProxyConfigGlobal,
+		Config: map[string]interface{}{"protocol": "http"},
+	}))
+
+	// api-gateway config entry: listeners only (no inline service list).
+	require.NoError(t, store.EnsureConfigEntry(next(), &structs.APIGatewayConfigEntry{
+		Kind: structs.APIGateway,
+		Name: "api-gw",
+		Listeners: []structs.APIGatewayListener{
+			{Name: "http-listener", Port: 8443, Protocol: structs.ListenerProtocolHTTP},
+		},
+	}))
+
+	// http-route binding the "web" service to the gateway.
+	require.NoError(t, store.EnsureConfigEntry(next(), &structs.HTTPRouteConfigEntry{
+		Kind:    structs.HTTPRoute,
+		Name:    "web-route",
+		Parents: []structs.ResourceReference{{Kind: structs.APIGateway, Name: "api-gw"}},
+		Rules: []structs.HTTPRouteRule{
+			{Services: []structs.HTTPService{{Name: "web"}}},
+		},
+	}))
+
+	// bound-api-gateway is normally materialized by the API gateway controller;
+	// we write it directly so the gateway<->service mapping (and therefore DNS)
+	// is available deterministically, without depending on controller timing.
+	require.NoError(t, store.EnsureConfigEntry(next(), &structs.BoundAPIGatewayConfigEntry{
+		Kind: structs.BoundAPIGateway,
+		Name: "api-gw",
+		Listeners: []structs.BoundAPIGatewayListener{
+			{
+				Name:   "http-listener",
+				Routes: []structs.ResourceReference{{Kind: structs.HTTPRoute, Name: "web-route"}},
+			},
+		},
+	}))
+
+	// The fronted service should now resolve to the gateway node's address.
+	questions := []string{
+		"web.api-gateway.consul.",
+		"web.api-gateway.dc1.consul.",
+	}
+	for _, question := range questions {
+		t.Run(question, func(t *testing.T) {
+			// retry to tolerate the API gateway controller idempotently
+			// re-reconciling the bound-api-gateway entry we wrote directly.
+			retry.Run(t, func(r *retry.R) {
+				m := new(dns.Msg)
+				m.SetQuestion(question, dns.TypeA)
+
+				c := new(dns.Client)
+				in, _, err := c.Exchange(m, a.DNSAddr())
+				require.NoError(r, err)
+				require.Len(r, in.Answer, 1)
+
+				aRec, ok := in.Answer[0].(*dns.A)
+				require.True(r, ok)
+				require.Equal(r, question, aRec.Hdr.Name)
+				require.Equal(r, "127.0.0.1", aRec.A.String())
+			})
 		})
 	}
 }
@@ -2809,6 +2919,91 @@ func TestDNS_ServiceLookup_Truncate(t *testing.T) {
 		if !in.Truncated {
 			t.Fatalf("should have truncate bit")
 		}
+	}
+}
+
+// TestDNS_ServiceLookup_TrimmedUDPResponseKeepsEDNS checks that a UDP reply trimmed
+// to fit the client's buffer still carries the EDNS OPT record (and ECS option)
+// when the request had one, as RFC 6891 sections 6.1.1 and 7 require, with
+// enable_truncate both off (default) and on.
+func TestDNS_ServiceLookup_TrimmedUDPResponseKeepsEDNS(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	for _, enableTruncate := range []bool{false, true} {
+		t.Run(fmt.Sprintf("enable_truncate=%t", enableTruncate), func(t *testing.T) {
+			a := NewTestAgent(t, fmt.Sprintf(`dns_config { enable_truncate = %t }`, enableTruncate))
+			defer a.Shutdown()
+			testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+			// Mirror the reported setup: several instances on nodes with node meta,
+			// so SRV replies carry A and TXT glue next to the OPT record. 40 instances
+			// overflow a 1232-byte buffer, so that case takes the size/binary-search path.
+			const instances = 40
+			for i := 0; i < instances; i++ {
+				args := &structs.RegisterRequest{
+					Datacenter: "dc1",
+					Node:       fmt.Sprintf("web-node-%d", i),
+					Address:    fmt.Sprintf("10.0.0.%d", i+1),
+					NodeMeta:   map[string]string{"consul-version": "2.0.3"},
+					Service:    &structs.NodeService{Service: "web", Port: 28000 + i},
+				}
+				var out struct{}
+				require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
+			}
+
+			cases := []struct {
+				name  string
+				qtype uint16
+				edns  uint16
+				ecs   bool
+			}{
+				{"SRV edns 512", dns.TypeSRV, 512, false},
+				{"SRV edns 512 ECS", dns.TypeSRV, 512, true},
+				{"SRV edns 1232", dns.TypeSRV, 1232, false},
+				{"A edns 512", dns.TypeA, 512, false},
+				{"SRV no edns", dns.TypeSRV, 0, false},
+			}
+			for _, tc := range cases {
+				t.Run(tc.name, func(t *testing.T) {
+					m := new(dns.Msg)
+					m.SetQuestion("web.service.consul.", tc.qtype)
+					if tc.edns > 0 {
+						m.SetEdns0(tc.edns, false)
+						if tc.ecs {
+							m.IsEdns0().Option = append(m.IsEdns0().Option, &dns.EDNS0_SUBNET{
+								Code: dns.EDNS0SUBNET, Family: 1, SourceNetmask: 24, Address: net.ParseIP("10.1.2.0").To4(),
+							})
+						}
+					}
+
+					c := &dns.Client{Net: "udp"}
+					in, _, err := c.Exchange(m, a.DNSAddr())
+					require.NoError(t, err)
+					require.Less(t, len(in.Answer), instances, "expected a trimmed reply")
+					require.Equal(t, enableTruncate, in.Truncated)
+
+					opt := in.IsEdns0()
+					if tc.edns == 0 {
+						require.Nil(t, opt, "no OPT for a non-EDNS request")
+						return
+					}
+					require.NotNil(t, opt, "trimmed reply must keep the OPT record")
+					require.Equal(t, tc.edns, opt.UDPSize())
+					if tc.ecs {
+						var subnet *dns.EDNS0_SUBNET
+						for _, o := range opt.Option {
+							if s, ok := o.(*dns.EDNS0_SUBNET); ok {
+								subnet = s
+							}
+						}
+						require.NotNil(t, subnet, "trimmed reply must keep the ECS option")
+						require.Equal(t, uint8(24), subnet.SourceNetmask)
+					}
+				})
+			}
+		})
 	}
 }
 

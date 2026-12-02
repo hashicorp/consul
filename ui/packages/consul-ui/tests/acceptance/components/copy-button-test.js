@@ -3,11 +3,8 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-// Native QUnit port of tests/acceptance/components/copy-button.feature.
-//
-// The original feature carried a feature-level `@ignore`, so the runner skipped
-// it. We preserve that here with `{ ignore: true }` (which maps to QUnit's
-// `skip`) rather than deleting the coverage outright.
+// Skipped with `{ ignore: true }`: it was already ignored before the move to
+// native QUnit.
 
 import { module } from 'qunit';
 import { click } from '@ember/test-helpers';
@@ -47,7 +44,7 @@ module('Acceptance | components / copy-button', function (hooks) {
       await visit('node', { dc: 'dc-1', node: 'node-0' }, { nspace });
       assert.equal(currentURL(), nspaceURL(nspace, '/dc-1/nodes/node-0/health-checks'));
 
-      await click('.healthcheck-output:nth-child(1) .copy-button button');
+      await click('.consul-health-check-list li:nth-child(1) [data-test-copy-output]');
 
       assert.ok(clipboard().includes('The output'), 'copied "The output" to the clipboard');
     },

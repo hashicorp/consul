@@ -312,6 +312,95 @@ func TestTxn_Apply(t *testing.T) {
 	require.Equal(t, expected, out)
 }
 
+func TestTxn_Apply_PeerNameRejected(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLInitialManagementToken = "root"
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	const peer = "peer1"
+	state := s1.fsm.State()
+	require.NoError(t, state.EnsureRegistration(1, &structs.RegisterRequest{
+		Node:     "a",
+		Address:  "10.0.0.1",
+		PeerName: peer,
+		Service: &structs.NodeService{
+			ID:       "web",
+			Service:  "web",
+			Port:     8080,
+			PeerName: peer,
+		},
+		Checks: structs.HealthChecks{
+			{Node: "a", CheckID: "node-check", Status: api.HealthPassing, PeerName: peer},
+		},
+	}))
+
+	localToken := createToken(t, codec, `
+node_prefix "" { policy = "write" }
+service_prefix "" { policy = "write" }
+`)
+
+	// ModifyIndex matches the seeded objects so CAS verbs would succeed without the guard.
+	idx := structs.RaftIndex{ModifyIndex: 1}
+	ops := map[string]*structs.TxnOp{
+		"node set":           {Node: &structs.TxnNodeOp{Verb: api.NodeSet, Node: structs.Node{Node: "a", Address: "192.0.2.1", PeerName: peer}}},
+		"node cas":           {Node: &structs.TxnNodeOp{Verb: api.NodeCAS, Node: structs.Node{Node: "a", Address: "192.0.2.1", PeerName: peer, RaftIndex: idx}}},
+		"node delete":        {Node: &structs.TxnNodeOp{Verb: api.NodeDelete, Node: structs.Node{Node: "a", PeerName: peer}}},
+		"node delete-cas":    {Node: &structs.TxnNodeOp{Verb: api.NodeDeleteCAS, Node: structs.Node{Node: "a", PeerName: peer, RaftIndex: idx}}},
+		"service set":        {Service: &structs.TxnServiceOp{Verb: api.ServiceSet, Node: "a", Service: structs.NodeService{ID: "web", Service: "web", Port: 9999, PeerName: peer}}},
+		"service cas":        {Service: &structs.TxnServiceOp{Verb: api.ServiceCAS, Node: "a", Service: structs.NodeService{ID: "web", Service: "web", Port: 9999, PeerName: peer, RaftIndex: idx}}},
+		"service delete":     {Service: &structs.TxnServiceOp{Verb: api.ServiceDelete, Node: "a", Service: structs.NodeService{ID: "web", PeerName: peer}}},
+		"service delete-cas": {Service: &structs.TxnServiceOp{Verb: api.ServiceDeleteCAS, Node: "a", Service: structs.NodeService{ID: "web", PeerName: peer, RaftIndex: idx}}},
+		"check set":          {Check: &structs.TxnCheckOp{Verb: api.CheckSet, Check: structs.HealthCheck{Node: "a", CheckID: "node-check", Status: api.HealthCritical, PeerName: peer}}},
+		"check cas":          {Check: &structs.TxnCheckOp{Verb: api.CheckCAS, Check: structs.HealthCheck{Node: "a", CheckID: "node-check", Status: api.HealthCritical, PeerName: peer, RaftIndex: idx}}},
+		"check delete":       {Check: &structs.TxnCheckOp{Verb: api.CheckDelete, Check: structs.HealthCheck{Node: "a", CheckID: "node-check", PeerName: peer}}},
+		"check delete-cas":   {Check: &structs.TxnCheckOp{Verb: api.CheckDeleteCAS, Check: structs.HealthCheck{Node: "a", CheckID: "node-check", PeerName: peer, RaftIndex: idx}}},
+	}
+
+	for _, token := range []string{localToken, "root"} {
+		for name, op := range ops {
+			req := structs.TxnRequest{
+				Datacenter:   "dc1",
+				Ops:          structs.TxnOps{op},
+				WriteRequest: structs.WriteRequest{Token: token},
+			}
+			var out structs.TxnResponse
+			require.NoError(t, msgpackrpc.CallWithCodec(codec, "Txn.Apply", &req, &out), name)
+			require.Len(t, out.Errors, 1, name)
+			require.Contains(t, out.Errors[0].Error(), errTxnPeerImportedWrite.Error(), name)
+		}
+	}
+
+	_, n, err := state.GetNode("a", nil, peer)
+	require.NoError(t, err)
+	require.NotNil(t, n)
+	require.Equal(t, "10.0.0.1", n.Address)
+
+	_, svc, err := state.NodeService(nil, "a", "web", nil, peer)
+	require.NoError(t, err)
+	require.NotNil(t, svc)
+	require.Equal(t, 8080, svc.Port)
+
+	_, chk, err := state.NodeCheck("a", "node-check", nil, peer)
+	require.NoError(t, err)
+	require.NotNil(t, chk)
+	require.Equal(t, api.HealthPassing, chk.Status)
+}
+
 func TestTxn_Apply_ACLDeny(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -1048,7 +1137,21 @@ func TestTxn_Validation(t *testing.T) {
 					},
 				},
 			},
-			expectedError: "unknown intention operation",
+			expectedError: "intention operations are not supported",
+		},
+		{
+			request: structs.TxnReadRequest{
+				Datacenter: "dc1",
+				Ops: structs.TxnOps{
+					&structs.TxnOp{
+						Session: &structs.TxnSessionOp{Verb: api.SessionDelete},
+						Intention: &structs.TxnIntentionOp{ // nolint:staticcheck // SA1019 intentional use of deprecated field
+							Op: structs.IntentionOpCreate,
+						},
+					},
+				},
+			},
+			expectedError: "exactly one operation type must be set",
 		},
 		{
 			request: structs.TxnReadRequest{
@@ -1069,6 +1172,98 @@ func TestTxn_Validation(t *testing.T) {
 		require.NoError(t, err)
 		require.Greater(t, len(out.Errors), 0)
 		require.Contains(t, out.Errors[0].Error(), tc.expectedError)
+	}
+}
+
+// TestTxn_Apply_RejectsLegacyIntention verifies that the
+// deprecated Intention op cannot be sent through Txn.Apply
+func TestTxn_Apply_RejectsLegacyIntention(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	testCases := map[string]*structs.TxnOp{
+		"missing body": {
+			Intention: &structs.TxnIntentionOp{ // nolint:staticcheck // SA1019 intentional use of deprecated field
+				Op: structs.IntentionOpCreate,
+			},
+		},
+		"valid body": {
+			Intention: &structs.TxnIntentionOp{ // nolint:staticcheck // SA1019 intentional use of deprecated field
+				Op: structs.IntentionOpCreate,
+				Intention: &structs.Intention{
+					ID:              generateUUID(),
+					SourceName:      "web",
+					DestinationName: "db",
+				},
+			},
+		},
+		"multiple op types": {
+			Session:   &structs.TxnSessionOp{Verb: api.SessionDelete},
+			Intention: &structs.TxnIntentionOp{Op: structs.IntentionOpCreate}, // nolint:staticcheck // SA1019 intentional use of deprecated field
+		},
+	}
+
+	for name, op := range testCases {
+		t.Run(name, func(t *testing.T) {
+			arg := structs.TxnRequest{Datacenter: "dc1", Ops: structs.TxnOps{op}}
+			var out structs.TxnResponse
+			require.NoError(t, msgpackrpc.CallWithCodec(codec, "Txn.Apply", &arg, &out))
+			require.Len(t, out.Errors, 1)
+			require.Empty(t, out.Results)
+		})
+	}
+
+	_, ixns, err := s1.fsm.State().LegacyIntentions(nil, nil)
+	require.NoError(t, err)
+	require.Empty(t, ixns)
+}
+
+// TestTxn_NilOpRejected verifies a nil entry in Ops is rejected.
+func TestTxn_NilOpRejected(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	dir1, s1 := testServer(t)
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+
+	ops := structs.TxnOps{
+		{KV: &structs.TxnKVOp{Verb: api.KVGet, DirEnt: structs.DirEntry{Key: "foo"}}},
+		nil,
+	}
+
+	for _, method := range []string{"Txn.Apply", "Txn.Read"} {
+		t.Run(method, func(t *testing.T) {
+			var out structs.TxnResponse
+			if method == "Txn.Apply" {
+				arg := structs.TxnRequest{Datacenter: "dc1", Ops: ops}
+				require.NoError(t, msgpackrpc.CallWithCodec(codec, method, &arg, &out))
+			} else {
+				arg := structs.TxnReadRequest{Datacenter: "dc1", Ops: ops}
+				require.NoError(t, msgpackrpc.CallWithCodec(codec, method, &arg, &out))
+			}
+			require.Len(t, out.Errors, 1)
+			require.Equal(t, 1, out.Errors[0].OpIndex)
+			require.Empty(t, out.Results)
+		})
 	}
 }
 
@@ -1541,4 +1736,87 @@ func TestTxn_Apply_ServiceSet_NoTokenCannotWriteConsulService(t *testing.T) {
 	require.Equal(t, "consul", svc.Service)
 	require.Equal(t, "127.0.0.1", svc.Address)
 	require.Equal(t, 8300, svc.Port)
+}
+
+// TestTxn_Apply_NodeSetRejectsCrossNodeTakeoverByID verifies that Txn.Apply /
+// NodeSet with a victim's Node.ID but the attacker's node name is rejected when
+// the caller lacks write permission on the victim's real node name.
+//
+// Without the fix in vetNodeTxnOp, the ACL check only examined the attacker's
+// own node name and passed; ensureNodeTxn then resolved by ID and cascade-
+// deleted the victim.
+func TestTxn_Apply_NodeSetRejectsCrossNodeTakeoverByID(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	t.Parallel()
+
+	dir1, s1 := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+		c.ACLsEnabled = true
+		c.ACLInitialManagementToken = "root"
+		c.ACLResolverSettings.ACLDefaultPolicy = "deny"
+	})
+	defer os.RemoveAll(dir1)
+	defer s1.Shutdown()
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	codec := rpcClient(t, s1)
+	defer codec.Close()
+
+	victimID := types.NodeID("11111111-2222-3333-4444-555555555555")
+
+	// Register victim node with a service via the management token.
+	state := s1.fsm.State()
+	require.NoError(t, state.EnsureNode(1, &structs.Node{
+		ID:      victimID,
+		Node:    "victim-node",
+		Address: "10.0.0.1",
+	}))
+	require.NoError(t, state.EnsureService(2, "victim-node", &structs.NodeService{
+		ID:      "victim-svc",
+		Service: "victim-svc",
+		Address: "10.0.0.1",
+		Port:    9999,
+	}))
+
+	// Attacker token: write on "attacker-node" only.
+	attackerToken := createToken(t, rpcClient(t, s1), `
+node "attacker-node" {
+  policy = "write"
+}`)
+
+	// Attacker submits a NodeSet Txn using their own node name but the
+	// victim's Node.ID. The fix must reject this with permission denied.
+	arg := structs.TxnRequest{
+		Datacenter: "dc1",
+		Ops: structs.TxnOps{
+			{
+				Node: &structs.TxnNodeOp{
+					Verb: api.NodeSet,
+					Node: structs.Node{
+						ID:      victimID,
+						Node:    "attacker-node",
+						Address: "10.0.0.2",
+					},
+				},
+			},
+		},
+		WriteRequest: structs.WriteRequest{Token: attackerToken},
+	}
+	var out structs.TxnResponse
+	err := msgpackrpc.CallWithCodec(codec, "Txn.Apply", &arg, &out)
+
+	// Either the RPC itself returns an error, or the error is surfaced inside
+	// the TxnResponse.Errors slice (Txn.Apply returns errors per-op).
+	hasPermDenied := acl.IsErrPermissionDenied(err)
+	if !hasPermDenied && len(out.Errors) > 0 {
+		hasPermDenied = strings.Contains(out.Errors[0].Error(), acl.ErrPermissionDenied.Error())
+	}
+	require.True(t, hasPermDenied, "expected the cross-node takeover to be rejected with a permission error; err=%v txnErrors=%v", err, out.Errors)
+
+	// Victim node must still exist.
+	_, victimNode, err := state.GetNodeID(victimID, structs.NodeEnterpriseMetaInDefaultPartition(), "")
+	require.NoError(t, err)
+	require.NotNil(t, victimNode, "victim node was deleted — cross-node takeover succeeded")
+	require.Equal(t, "victim-node", victimNode.Node)
 }

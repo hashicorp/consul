@@ -3,11 +3,6 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-// Native QUnit port of tests/acceptance/components/kv-filter.feature.
-//
-// The `.feature` used a scenario outline (Where table) with one row per search
-// term; here we parameterise the same scenario body over those terms.
-
 import { module } from 'qunit';
 import { fillIn } from '@ember/test-helpers';
 
@@ -34,7 +29,7 @@ module('Acceptance | components / kv-filter', function (hooks) {
         await visit('kvs', { dc: 'dc-1' }, { nspace });
         assert.equal(currentURL(), nspaceURL(nspace, '/dc-1/kv'));
 
-        await fillIn('[name="s"]', text);
+        await fillIn('.hds-filter-bar__search', text);
 
         // mirrors `I see 1 kv model with the name "<Text>"`
         const matching = [...page().kvs].filter((item) => item.isVisible && item.name === text);

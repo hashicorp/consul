@@ -3,11 +3,9 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-// Native QUnit port of tests/acceptance/dc/list-blocking.feature.
-//
 // Listing pages live-update via blocking queries when Consul changes
-// externally. The second scenario (detail pages with a listing) carried a
-// `@ignore` (FIXME) annotation and is preserved as a skipped test.
+// externally. The second scenario (detail pages with a listing) is skipped
+// (FIXME).
 
 import { module } from 'qunit';
 import { click, waitUntil } from '@ember/test-helpers';
@@ -64,7 +62,7 @@ module('Acceptance | dc / list-blocking', function (hooks) {
       api.server.setCookie('CONSUL_LATENCY', 100);
 
       await visit('service', { dc: 'dc-1', service: 'service' }, { nspace });
-      await click('[data-test-tab="instances"] a');
+      await click('[data-test-tab="tab_instances"] button');
       assert.equal(currentURL(), nspaceURL(nspace, '/dc-1/services/service/instances'));
 
       await waitForCount('instances', 3);

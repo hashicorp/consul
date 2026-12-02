@@ -3,16 +3,14 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-// Native QUnit port of tests/acceptance/components/text-input.feature.
-
 import { module } from 'qunit';
 import { click, fillIn } from '@ember/test-helpers';
 
 import {
   setupAcceptanceTest,
   nspaceScenario,
+  createModels,
   nspaceURL,
-  api,
   visit,
   page,
   currentURL,
@@ -22,12 +20,12 @@ module('Acceptance | components / text-input: Text input', function (hooks) {
   setupAcceptanceTest(hooks);
 
   nspaceScenario('KV page', async function (assert, nspace) {
-    api.server.createList('dc', 1, 'dc-1');
+    createModels('dc', 1, 'dc-1');
 
     await visit('kv', { dc: 'dc-1' }, { nspace });
     assert.equal(currentURL(), nspaceURL(nspace, '/dc-1/kv/create'));
 
-    // Turn the Code Editor off so we can fill the value easier.
+    // Turn the Code Editor off so we can fill the value as plain text.
     await click('[name=json]');
 
     await fillIn('[name="additional"]', 'hi');
