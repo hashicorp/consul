@@ -106,6 +106,19 @@ export const test = base.extend<{ consul: ConsulClient }, WorkerFixtures>({
   consul: async ({}, use) => {
     await use(new ConsulClient());
   },
+
+  // The Ember dev server doesn't know what the agent supports, so it hides features
+  // (peering, and on Enterprise the License tab and namespace-gated controls) unless
+  // told. A UI built into the binary gets this from the agent itself; these cookies are
+  // the dev server's override, so Ember runs match built-binary runs.
+  context: async ({ context, baseURL }, use, testInfo) => {
+    if (baseURL) {
+      const flags = ['CONSUL_PEERINGS_ENABLE'];
+      if (testInfo.project.metadata.edition === 'ent') flags.push('CONSUL_NSPACES_ENABLE');
+      await context.addCookies(flags.map((name) => ({ name, value: '1', url: baseURL })));
+    }
+    await use(context);
+  },
 });
 
 export { expect } from '@playwright/test';
@@ -140,4 +153,16 @@ export async function loginAs(page: Page, consul: ConsulClient, secretId: string
   if (!res.ok) throw new Error(`token self lookup failed for login: ${res.status} ${await res.text()}`);
   const token = await res.json();
   await page.addInitScript((t) => window.localStorage.setItem('consul:token', JSON.stringify(t)), token);
+}
+
+/**
+ * Switch the ACL features on in the UI. The Ember dev server (`UI_SOURCE=ember`)
+ * starts with them off, which hides the login menu and every create, edit and
+ * delete control; a UI built into the binary gets the flag from the agent. This
+ * cookie is the dev server's override, so both modes see the same UI. Call it on
+ * a scenario whose agent has ACLs enabled, before the first `page.goto`.
+ */
+export async function enableAclUi(page: Page): Promise<void> {
+  const baseURL = test.info().project.use.baseURL;
+  if (baseURL) await page.context().addCookies([{ name: 'CONSUL_ACLS_ENABLE', value: '1', url: baseURL }]);
 }

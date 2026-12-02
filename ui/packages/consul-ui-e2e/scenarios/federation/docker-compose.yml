@@ -1,0 +1,51 @@
+# Copyright IBM Corp. 2024, 2026
+# SPDX-License-Identifier: BUSL-1.1
+
+# Two single-server datacenters joined over the WAN. `consul` is dc1 (node-primary,
+# the agent Playwright talks to on the fixed :8500); `consul-dc2` is dc2 (node-dc2),
+# reached through dc1 by the UI and directly on :8510 by seed.ts.
+#
+# Static IPs plus `-bind 0.0.0.0 -advertise=<ip>`: `-dev` binds the cluster ports
+# to 127.0.0.1 unless `-bind` is set, so the two agents couldn't reach each other
+# over the compose network. See scenarios/peering for the same setup.
+services:
+  consul:
+    image: ${CONSUL_IMAGE:-hashicorp/consul:1.20}
+    environment:
+      # Only used when CONSUL_IMAGE is an Enterprise image (EDITION=ent runs).
+      - CONSUL_LICENSE=${CONSUL_LICENSE:-}
+    command: >-
+      agent -dev -client 0.0.0.0 -bind 0.0.0.0 -node node-primary -dns-port=-1
+      -datacenter dc1 -advertise=172.28.10.10 -retry-join-wan=172.28.10.11
+    ports:
+      - "8500:8500"
+    networks:
+      federation:
+        ipv4_address: 172.28.10.10
+    healthcheck:
+      test: ["CMD", "consul", "info"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  consul-dc2:
+    image: ${CONSUL_IMAGE:-hashicorp/consul:1.20}
+    environment:
+      - CONSUL_LICENSE=${CONSUL_LICENSE:-}
+    command: >-
+      agent -dev -client 0.0.0.0 -bind 0.0.0.0 -node node-dc2 -dns-port=-1
+      -datacenter dc2 -advertise=172.28.10.11 -retry-join-wan=172.28.10.10
+    ports:
+      - "8510:8500"
+    networks:
+      federation:
+        ipv4_address: 172.28.10.11
+    healthcheck:
+      test: ["CMD", "consul", "info"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+networks:
+  federation:
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
