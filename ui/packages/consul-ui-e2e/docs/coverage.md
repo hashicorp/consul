@@ -11,7 +11,7 @@ Last full review: 2026-11-30.
 
 ## Inputs
 
-- **This package**: 37 spec files, 177 tests (170 run on CE), 17 scenarios. Three scenarios have
+- **This package**: 37 spec files, 178 tests (170 run on CE, 177 on Enterprise), 17 scenarios. Three scenarios have
   no specs yet: `admin-partitions`, `intentions-enterprise`, `namespaces`.
 - **Legacy `e2e-tests/`**: 18 spec files, 81 declared tests. 5 are TODO stubs
   with no body, 2 are skipped, and 3 files (ACL policies, roles, auth methods)
@@ -124,7 +124,7 @@ tests. Routes are relative to `/ui/:dc`.
 | Token login and logout | ✅ 4 | ◐ | both | `acl` scenario: login prompt on ACL pages, log in, token shown in Settings, log out, invalid token. |
 | Datacenter switcher | ✅ 4 | — | both | `federation` scenario (two WAN-joined datacenters): both listed, Primary and Local badges, each shows its own services, switching keeps the page. |
 | Partition and namespace selectors | — | ✅ 2 | ENT | |
-| `/settings` | ✅ 3 | — | both | Reached from the auth menu; Blocking Queries on by default, off survives a reload. |
+| `/settings` | ✅ 3 | — | both | Reached from the auth menu; Blocking Queries on by default. Turning it off and reloading is CE only: on the Enterprise binary the toggle throws a rendering error and isn't saved. |
 | Not found and error pages | ✅ 5 | — | both | Unknown page, node, service and datacenter; the logo leads back. |
 | Live updates (blocking queries) | ✅ 4 | — | both | `nodes` scenario: a node appearing, disappearing, changing health and gaining a service, without a reload. |
 | Cross-datacenter views | ◐ | — | both | Cross-DC upstream only. Legacy tests are stubs. |
@@ -144,6 +144,8 @@ tests are covered now (server fault tolerance; establishing and deleting a peer 
 ## Gaps in both suites
 
 - Overview: catalog health (hidden in the UI, see the matrix).
+- Enterprise: the Settings Blocking Queries toggle throws `VM BUG: Target must be set
+  before attempting to jump` and isn't saved (the persistence test is tagged `@ce`).
 - Enterprise: cross-namespace and cross-partition intentions, auth method
   namespace rules.
 - App-wide: the unreachable-agent page, and live updates for pages other than
