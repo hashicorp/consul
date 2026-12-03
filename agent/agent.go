@@ -2958,7 +2958,11 @@ func (a *Agent) addCheckLocked(check *structs.HealthCheck, chkType *structs.Chec
 
 	err := a.addCheck(check, chkType, service, token, source)
 	if err != nil {
-		a.State.RemoveCheck(cid)
+		// Only clean up a check that wasn't registered before this call, a
+		// refused re-registration must not drop the existing check.
+		if existing == nil {
+			a.State.RemoveCheck(cid)
+		}
 		return err
 	}
 
