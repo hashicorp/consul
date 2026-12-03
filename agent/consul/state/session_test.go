@@ -682,6 +682,97 @@ func TestStateStore_Session_Invalidate_Critical_Check(t *testing.T) {
 	}
 }
 
+// Regression test for hashicorp/consul#24232: destroying one of two
+// same-name sessions on the same node must not destroy the other live
+// session (and must not release its KV lock). The session-type check
+// stays passing while a same-name session survives; it goes critical
+// only once the last one is gone.
+func TestStateStore_Session_DestroyOneOfTwoSameName(t *testing.T) {
+	s := testStateStore(t)
+
+	// Set up node + a session-type check named "esm-1" (mirrors issue #24232).
+	testRegisterNode(t, s, 1, "foo-node")
+	var check *structs.HealthCheck
+	testRegisterCheckCustom(t, s, 1, "alive", func(chk *structs.HealthCheck) {
+		chk.Node = "foo-node"
+		chk.Type = "session"
+		chk.Status = api.HealthCritical
+		chk.Definition = structs.HealthCheckDefinition{
+			SessionName: "esm-1",
+		}
+		check = chk
+	})
+
+	// Create two sessions with the same name, both listing the check.
+	sessA := &structs.Session{
+		ID:     testUUID(),
+		Node:   "foo-node",
+		Name:   "esm-1",
+		Checks: []types.CheckID{check.CheckID},
+	}
+	if err := s.SessionCreate(2, sessA); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	sessB := &structs.Session{
+		ID:     testUUID(),
+		Node:   "foo-node",
+		Name:   "esm-1",
+		Checks: []types.CheckID{check.CheckID},
+	}
+	if err := s.SessionCreate(3, sessB); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	// The check should be passing now that sessions exist.
+	assertHealthCheckStatus(t, s, sessB, check.CheckID, api.HealthPassing)
+
+	// B holds a KV lock.
+	d := &structs.DirEntry{
+		Key:     "/leader",
+		Value:   []byte("b"),
+		Session: sessB.ID,
+	}
+	ok, err := s.KVSLock(4, d)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if !ok {
+		t.Fatalf("failed to lock key")
+	}
+
+	// Destroy session A only.
+	if err := s.SessionDestroy(5, sessA.ID, nil); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+
+	// B must survive with its lock, and the check must stay passing.
+	_, s2, err := s.SessionGet(nil, sessB.ID, nil)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if s2 == nil {
+		t.Fatalf("session B should still exist after destroying A (issue #24232)")
+	}
+	assertHealthCheckStatus(t, s, sessB, check.CheckID, api.HealthPassing)
+	_, entry, err := s.KVSGet(nil, "/leader", nil)
+	if err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	if entry == nil || entry.Session != sessB.ID {
+		heldBy := "<nil>"
+		if entry != nil {
+			heldBy = entry.Session
+		}
+		t.Fatalf("KV lock should still be held by session B, held by %q", heldBy)
+	}
+
+	// Destroying the last same-name session must flip the check critical.
+	if err := s.SessionDestroy(6, sessB.ID, nil); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	assertHealthCheckStatus(t, s, sessB, check.CheckID, api.HealthCritical)
+}
+
 func TestStateStore_Session_Invalidate_DeleteCheck(t *testing.T) {
 	s := testStateStore(t)
 
