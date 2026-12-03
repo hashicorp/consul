@@ -246,7 +246,7 @@ type Status struct {
 	// If the stream is connected or it disconnected gracefully it will be empty.
 	DisconnectErrorMessage string
 
-	// If the status is not connected, DisconnectTime tracks when the stream was closed. Else it's zero.
+	// If the status is not connected, DisconnectTime tracks when the stream was closed. Else it's nil.
 	DisconnectTime *time.Time
 
 	// LastAck tracks the time we received the last ACK for a resource replicated TO the peer.
@@ -361,7 +361,8 @@ func (s *MutableStatus) TrackNack(msg string) {
 func (s *MutableStatus) TrackConnected() {
 	s.mu.Lock()
 	s.Connected = true
-	s.DisconnectTime = &time.Time{}
+	s.NeverConnected = false
+	s.DisconnectTime = nil
 	s.DisconnectErrorMessage = ""
 	s.mu.Unlock()
 }
