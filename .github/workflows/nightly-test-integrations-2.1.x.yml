@@ -43,7 +43,7 @@ jobs:
   get-go-version:
     uses: ./.github/workflows/reusable-get-go-version.yml
     with:
-      ref: ${{ env.BRANCH }}
+      ref: release/2.1.x
 
   get-envoy-versions:
     uses: ./.github/workflows/reusable-get-envoy-versions.yml
