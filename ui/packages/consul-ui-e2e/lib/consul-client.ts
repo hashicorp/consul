@@ -314,6 +314,16 @@ export class ConsulClient {
     await this.request('PUT', '/v1/partition', payload);
   }
 
+  /** Enterprise only. The partition must be empty; deleting a missing one succeeds. */
+  async deletePartition(name: string): Promise<void> {
+    await this.request('DELETE', `/v1/partition/${encodeURIComponent(name)}`);
+  }
+
+  /** Enterprise only. Deleting a missing namespace succeeds. */
+  async deleteNamespace(name: string): Promise<void> {
+    await this.request('DELETE', `/v1/namespace/${encodeURIComponent(name)}`);
+  }
+
   /**
    * ACL policies are a CE feature; `Namespace`/`Partition` are Enterprise
    * only. Returns the created policy, notably its `ID` — needed to reference

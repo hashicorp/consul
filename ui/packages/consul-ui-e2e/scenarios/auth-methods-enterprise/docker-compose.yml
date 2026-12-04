@@ -1,0 +1,21 @@
+# Copyright IBM Corp. 2024, 2026
+# SPDX-License-Identifier: BUSL-1.1
+
+# Single-node Consul Enterprise dev agent on the fixed :8500 port with ACLs
+# enabled. Verified with RUNTIME=local; adjust `image` to a registry you have.
+services:
+  consul:
+    image: ${CONSUL_IMAGE:-hashicorp/consul-enterprise:1.20-ent}
+    # 1234 is a fixed dev-mode fixture token (matches MANAGEMENT_TOKEN in
+    # seed.ts and local.sh) — not a secret, the agent is in-memory.
+    command: agent -dev -client 0.0.0.0 -node node-primary -dns-port=-1 -hcl 'acl { enabled = true default_policy = "allow" tokens { initial_management = "1234" } }'
+    environment:
+      # License text, never committed (e.g. CONSUL_LICENSE=$(cat your.hclic)).
+      - CONSUL_LICENSE=${CONSUL_LICENSE:?set CONSUL_LICENSE to the Enterprise license text}
+    ports:
+      - "8500:8500"
+    healthcheck:
+      test: ["CMD", "consul", "info"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
