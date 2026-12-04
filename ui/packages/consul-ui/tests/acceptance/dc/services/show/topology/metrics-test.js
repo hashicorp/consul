@@ -12,6 +12,7 @@ import {
   setLocalDatacenter,
   setUiConfig,
   visit,
+  page,
 } from 'consul-ui/tests/helpers/acceptance';
 
 const prometheus = { metrics_proxy_enabled: true, metrics_provider: 'prometheus' };
@@ -35,7 +36,9 @@ module('Acceptance | dc / services / show / topology / metrics', function (hooks
       ID: 'intention-id',
     });
     createModels('node', 1);
-    createModels('service', 1, [{ Service: { Name: 'web', Kind: null } }]);
+    createModels('service', 1, [
+      { Service: { Name: 'web', Kind: null, Meta: { dashboard: 'G7Z29GzMGz' } } },
+    ]);
     createModels('topology', 1, {
       Downstreams: [],
       Upstreams: [{ Name: 'db', Namespace: 'default', Datacenter: 'datacenter', Intention: {} }],
@@ -81,6 +84,20 @@ module('Acceptance | dc / services / show / topology / metrics', function (hooks
 
       await visitWeb(nspace);
       assert.dom('[data-test-sparkline]').doesNotExist('no sparkline');
+    }
+  );
+
+  nspaceScenario(
+    'Scenario: Dashboard template uses service meta on the topology view',
+    async function (assert, nspace) {
+      setUiConfig({
+        dashboard_url_templates: {
+          service: 'https://something.com/d/{{Service.Meta.dashboard}}',
+        },
+      });
+
+      await visitWeb(nspace);
+      assert.strictEqual(page().metricsAnchor.href, 'https://something.com/d/G7Z29GzMGz');
     }
   );
 });
