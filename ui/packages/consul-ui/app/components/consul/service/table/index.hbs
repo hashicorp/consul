@@ -1,5 +1,5 @@
 {{!
-  Copyright (c) HashiCorp, Inc.
+  Copyright IBM Corp. 2024, 2026
   SPDX-License-Identifier: BUSL-1.1
 }}
 
@@ -25,36 +25,17 @@
               <span data-test-service-name>{{item.Name}}</span>
             {{/if}}
             {{#if (gt item.Tags.length 0)}}
-              <Hds::RichTooltip class="consul-service-table__tags" as |RT|>
-                <RT.Toggle
-                  class="consul-service-table__tags-toggle"
-                  @isInline={{true}}
-                  aria-label="Show tags"
-                  data-test-service-tags
-                >
-                  <Hds::Icon @name="tag" @isInline={{true}} />
-                </RT.Toggle>
-                <RT.Bubble
-                  @placement="top"
-                  class="consul-service-table__tags-tooltip-bubble"
-                >
-                  <div class="consul-service-table__tags-tooltip">
-                    <Hds::Text::Body
-                      @tag="p"
-                      @size="200"
-                      @weight="semibold"
-                      class="consul-service-table__tags-tooltip-title"
-                    >
-                      Tags:
-                    </Hds::Text::Body>
-                    <div class="consul-service-table__tags-tooltip-list">
-                      {{#each item.Tags as |tag|}}
-                        <Hds::Tag @text={{tag}} />
-                      {{/each}}
-                    </div>
-                  </div>
-                </RT.Bubble>
-              </Hds::RichTooltip>
+              <Hds::TooltipButton
+                class="consul-service-table__tags-toggle"
+                @text={{concat "Tags: " (join ", " item.Tags)}}
+                @placement="top"
+                @isInline={{true}}
+                @extraTippyOptions={{detached-tooltip-options placement="top"}}
+                aria-label="Show tags"
+                data-test-service-tags
+              >
+                <Hds::Icon @name="tag" @isInline={{true}} />
+              </Hds::TooltipButton>
             {{/if}}
           </span>
           {{! On the peer "imported services" detail page we deliberately hide

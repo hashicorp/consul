@@ -1,0 +1,10 @@
+{
+  "description": "Enterprise-only auth methods without an external IdP: JWT methods with namespace rules, a namespace-scoped method and one with no rules, so the Namespace rules tab has every branch to render.",
+  "routes": [
+    "/ui/dc1/acls/auth-methods",
+    "/ui/dc1/acls/auth-methods/ns-rules-jwt",
+    "/ui/dc1/acls/auth-methods/ns-rules-jwt/nspace-rules"
+  ],
+  "requiresConnect": false,
+  "requiresEnterprise": true
+}

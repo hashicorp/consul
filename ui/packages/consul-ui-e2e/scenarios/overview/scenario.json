@@ -1,0 +1,5 @@
+{
+  "description": "A three-server cluster (one leader, two followers), so the Overview Server status tab shows several servers and a fault tolerance of 1, and servers get real network coordinates for the node Round trip time tab.",
+  "routes": ["/ui/dc1/overview/server-status", "/ui/dc1/overview/license", "/ui/dc1/nodes/node-primary/round-trip-time"],
+  "requiresConnect": false
+}

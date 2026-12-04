@@ -1,5 +1,5 @@
 /**
- * Copyright (c) HashiCorp, Inc.
+ * Copyright IBM Corp. 2024, 2026
  * SPDX-License-Identifier: BUSL-1.1
  */
 
@@ -26,12 +26,10 @@
     margin-top: 4px;
   }
 
-  .consul-upstream-table__tags {
-    display: inline-flex;
-    align-items: center;
-  }
-
   .consul-upstream-table__tags-toggle {
+    align-items: center;
+    cursor: pointer;
+
     &::before {
       background-color: transparent;
     }
@@ -44,40 +42,6 @@
     &:focus .hds-icon,
     &:active .hds-icon {
       color: var(--token-color-foreground-action);
-    }
-  }
-
-  .hds-rich-tooltip__bubble.consul-upstream-table__tags-tooltip-bubble {
-    max-width: min(480px, calc(100vw - 32px));
-  }
-
-  .consul-upstream-table__tags-tooltip {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .consul-upstream-table__tags-tooltip-title {
-    color: var(--token-color-foreground-strong);
-  }
-
-  .consul-upstream-table__tags-tooltip-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-
-    .hds-tag__text {
-      min-width: 0;
-      max-width: none;
-    }
-
-    .hds-tag__text-container {
-      display: block;
-      overflow: visible;
-      -webkit-line-clamp: unset;
-      line-clamp: unset;
-      word-break: normal;
-      overflow-wrap: anywhere;
     }
   }
 
