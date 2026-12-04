@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: MPL-2.0
 
 name: Trigger Community Edition to Enterprise Merge
+
+# Triggered on push (rather than pull_request_target) because GitHub blocks
+# pull_request_target on public repositories unless an Actions event policy
+# allows it. Protected branches only change through merged PRs, so the merged
+# PR is resolved from the pushed commit to build the oss-merge payload.
 on:
-  pull_request_target:
-    types:
-      - closed
+  push:
     branches:
       - main
       - release/**
@@ -13,13 +16,14 @@ on:
 
 jobs:
   check-conditions:
-    # run this only on merge events in CE repo
-    if: ${{ github.event.pull_request.merged && github.repository == 'hashicorp/consul' }}
+    # Run only for branch updates in the CE repo (this file is synced into
+    # consul-enterprise) and skip branch creation/deletion.
+    if: ${{ github.repository == 'hashicorp/consul' && !github.event.created && !github.event.deleted }}
     runs-on: ubuntu-latest
     outputs:
       active: ${{ steps.active.outputs.active }}
     env:
-      BRANCH: ${{ github.event.pull_request.base.ref }}
+      BRANCH: ${{ github.ref_name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -48,93 +52,70 @@ jobs:
     if: needs.check-conditions.outputs.active == '1'
     runs-on: ubuntu-latest
     steps:
-      - name: Get Latest Merge Commit
-        id: merge_commit
+      - name: Find merged pull request
+        env:
+          GH_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          # Try the event payload first
-          MERGE_SHA="${{ github.event.pull_request.merge_commit_sha }}"
-          
-          echo "Initial merge SHA from event: $MERGE_SHA"
-          
-          # If null or empty, fetch from API with retry
-          if [[ -z "$MERGE_SHA" || "$MERGE_SHA" == "null" ]]; then
-            echo "Event merge_commit_sha is null/empty, fetching from API..."
-            
-            MAX_ATTEMPTS=10
-            for i in $(seq 1 $MAX_ATTEMPTS); do
-              echo "Attempt $i: Fetching merge commit from API..."
-              
-              MERGE_SHA=$(curl -s -H "Authorization: token ${{ secrets.ELEVATED_GITHUB_TOKEN }}" \
-                "https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" | \
-                jq -r '.merge_commit_sha // empty')
-              
-              if [[ -n "$MERGE_SHA" && "$MERGE_SHA" != "null" ]]; then
-                echo "✅ Found merge commit: $MERGE_SHA"
-                break
-              fi
-              
-              echo "⏳ Merge commit not ready (got: '$MERGE_SHA'), waiting 3 seconds..."
-              sleep 3
-            done
-            
-            # Final fallback - if still no merge commit, fail the workflow
-            if [[ -z "$MERGE_SHA" || "$MERGE_SHA" == "null" ]]; then
-              echo "❌ Failed to get merge commit after $MAX_ATTEMPTS attempts"
-              echo "Cannot proceed without a valid merge commit SHA"
-              exit 1
+          # The commit -> PR association can lag slightly behind the push.
+          for i in $(seq 1 10); do
+            PR_NUMBER=$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
+              | jq -r --arg sha "$SHA" --arg branch "$BRANCH" \
+                  '[.[] | select(.merged_at != null and .merge_commit_sha == $sha and .base.ref == $branch)] | first | .number // empty' \
+              || true)
+            if [[ -n "$PR_NUMBER" ]]; then
+              echo "✅ Found merged PR #${PR_NUMBER} for ${SHA}"
+              # The list endpoint omits merged_by, so fetch the full PR.
+              gh api "repos/${REPO}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
+              exit 0
             fi
-          else
-            echo "✅ Using merge commit from event payload: $MERGE_SHA"
-          fi
-          
-          echo "Final merge SHA: $MERGE_SHA"
-          echo "merge_sha=$MERGE_SHA" >> $GITHUB_OUTPUT
+            echo "⏳ No merged PR associated with ${SHA} yet (attempt $i), waiting 3 seconds..."
+            sleep 3
+          done
+          echo "::error::No merged pull request into ${BRANCH} found for ${SHA}; cannot build the oss-merge payload"
+          exit 1
       - name: Get Approving Reviewers
         id: reviewers
         continue-on-error: true
         env:
-          GH_PAT: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          reviewers=$(curl -s -H "Authorization: token $GH_PAT" \
-            "https://api.github.com/repos/$REPO/pulls/$PR_NUMBER/reviews" | \
-            jq -c '[.[] | select(.state=="APPROVED") | .user.login] | unique')
+          PR_NUMBER=$(jq -r .number "${RUNNER_TEMP}/pr.json")
+          reviewers=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews" \
+            | jq -sc '[.[][] | select(.state=="APPROVED") | .user.login] | unique')
           echo "approved_reviewers=$reviewers" >> $GITHUB_OUTPUT
           echo "Approved reviewers: $reviewers"
       - name: Trigger Merge
         env:
-          GIT_REF: ${{ github.event.pull_request.base.ref }}
-          GIT_SHA: ${{ steps.merge_commit.outputs.merge_sha }}
+          GIT_REF: ${{ github.ref_name }}
+          GIT_SHA: ${{ github.sha }}
           GH_PAT: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
-          GIT_ACTOR: ${{ github.actor }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_APPROVERS: ${{ steps.reviewers.outputs.approved_reviewers }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          FALLBACK_ACTOR: ${{ github.actor }}
+          PR_APPROVERS: ${{ steps.reviewers.outputs.approved_reviewers || '[]' }}
         run: |
+          PR_FILE="${RUNNER_TEMP}/pr.json"
           # Create the JSON payload using jq for safe escaping
-          payload=$(jq -n \
+          payload=$(jq \
             --arg event_type "oss-merge" \
             --arg git_ref "$GIT_REF" \
             --arg git_sha "$GIT_SHA" \
-            --arg git_actor "$GIT_ACTOR" \
-            --arg pr_title "$PR_TITLE" \
-            --arg pr_body "$PR_BODY" \
+            --arg fallback_actor "$FALLBACK_ACTOR" \
             --argjson pr_approvers "$PR_APPROVERS" \
-            --arg pr_number "$PR_NUMBER" \
             '{
               event_type: $event_type,
               client_payload: {
                 "git-ref": $git_ref,
                 "git-sha": $git_sha,
-                "git-actor": $git_actor,
-                "title": $pr_title,
-                "description": $pr_body,
+                "git-actor": (.merged_by.login // $fallback_actor),
+                "title": .title,
+                "description": (.body // ""),
                 "pr_approvers": $pr_approvers,
-                "pr_number": $pr_number
+                "pr_number": (.number | tostring)
               }
-            }'
+            }' "$PR_FILE"
           )
           curl -v -X POST \
             -H "Authorization: token $GH_PAT" \
