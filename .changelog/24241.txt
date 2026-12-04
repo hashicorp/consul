@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Fix tag tooltips in service, service-instance, and upstream tables truncating tag values and intermittently throwing a positioning assertion when rows unmount.
+```
