@@ -3,7 +3,10 @@
 
 name: Bot Auto Approve
 
-on: pull_request_target
+# Uses pull_request (not pull_request_target, which GitHub blocks on public
+# repositories by default): the bot's PRs come from branches in this
+# repository, so repository secrets are available to the run.
+on: pull_request
 
 jobs:
   auto-approve:
