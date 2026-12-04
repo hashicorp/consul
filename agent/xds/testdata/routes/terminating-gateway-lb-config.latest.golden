@@ -15,6 +15,9 @@
               "match": {
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-forwarded-client-cert"
+              ],
               "route": {
                 "autoHostRewrite": true,
                 "cluster": "v1.web.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
@@ -58,6 +61,9 @@
               "match": {
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-forwarded-client-cert"
+              ],
               "route": {
                 "autoHostRewrite": true,
                 "cluster": "v2.web.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
@@ -101,6 +107,9 @@
               "match": {
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-forwarded-client-cert"
+              ],
               "route": {
                 "autoHostRewrite": true,
                 "cluster": "web.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
