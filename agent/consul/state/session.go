@@ -450,6 +450,20 @@ func (s *Store) deleteSessionTxn(tx WriteTxn, idx uint64, sessionID string, entM
 	}
 
 	// session invalidating the health-checks
+	// Only mark the session-type check critical when no other session
+	// with the same name is still alive on this node. The session being
+	// deleted has already been removed above, so any same-name session
+	// found here is a survivor, and marking the check critical would
+	// delete it (and release its locks) via ensureCheckTxn. See #24232.
+	sessions, err := allNodeSessionsTxn(tx, session.Node, entMeta.PartitionOrDefault())
+	if err != nil {
+		return err
+	}
+	for _, other := range sessions {
+		if other.Name == session.Name {
+			return nil
+		}
+	}
 	return s.updateSessionCheck(tx, idx, session, api.HealthCritical)
 }
 
