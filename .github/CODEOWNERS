@@ -3,5 +3,5 @@
 
 
 # release configuration
-/.release/                              @hashicorp/consul-selfmanage-maintainers @hashicorp/team-selfmanaged-releng
-/.github/workflows/build.yml            @hashicorp/consul-selfmanage-maintainers @hashicorp/team-selfmanaged-releng
+/.release/                              @hashicorp/consul-selfmanage-maintainers
+/.github/workflows/build.yml            @hashicorp/consul-selfmanage-maintainers
