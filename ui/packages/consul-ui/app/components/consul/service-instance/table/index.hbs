@@ -1,5 +1,5 @@
 {{!
-  Copyright (c) HashiCorp, Inc.
+  Copyright IBM Corp. 2024, 2026
   SPDX-License-Identifier: BUSL-1.1
 }}
 
@@ -36,36 +36,17 @@
             </a>
           {{/if}}
           {{#if (gt item.Service.Tags.length 0)}}
-            <Hds::RichTooltip class="consul-service-instance-table__tags" as |RT|>
-              <RT.Toggle
-                class="consul-service-instance-table__tags-toggle"
-                @isInline={{true}}
-                aria-label="Show tags"
-                data-test-service-tags
-              >
-                <Hds::Icon @name="tag" @isInline={{true}} />
-              </RT.Toggle>
-              <RT.Bubble @placement="top">
-                <div class="consul-service-instance-table__tags-tooltip">
-                  <Hds::Text::Body
-                    @tag="p"
-                    @size="200"
-                    @weight="semibold"
-                    class="consul-service-instance-table__tags-tooltip-title"
-                  >
-                    Tags:
-                  </Hds::Text::Body>
-                  <div
-                    class="consul-service-instance-table__tags-tooltip-list"
-                    data-test-tags
-                  >
-                    {{#each item.Service.Tags as |tag|}}
-                      <Hds::Tag @text={{tag}} />
-                    {{/each}}
-                  </div>
-                </div>
-              </RT.Bubble>
-            </Hds::RichTooltip>
+            <Hds::TooltipButton
+              class="consul-service-instance-table__tags-toggle"
+              @text={{concat "Tags: " (join ", " item.Service.Tags)}}
+              @placement="top"
+              @isInline={{true}}
+              @extraTippyOptions={{detached-tooltip-options placement="top"}}
+              aria-label="Show tags"
+              data-test-service-tags
+            >
+              <Hds::Icon @name="tag" @isInline={{true}} />
+            </Hds::TooltipButton>
           {{/if}}
         </span>
       </B.Td>
