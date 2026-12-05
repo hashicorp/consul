@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Display raw service and node addresses when IP/FQDN normalization cannot recognize them.
+```
