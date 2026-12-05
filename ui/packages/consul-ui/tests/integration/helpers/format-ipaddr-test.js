@@ -22,13 +22,25 @@ module('Integration | Helper | format-ipaddr', function (hooks) {
     // assert.dom(this.element).doesNotHaveText('2001::85a3::8a2e:370:7334');
   });
 
-  test('it should return an empty string for invalid IP addresses', async function (assert) {
+  test('it renders malformed IP addresses as provided', async function (assert) {
     this.set('inputValue', '2001::85a3::8a2e:370:7334');
 
     await render(hbs`<div>{{format-ipaddr this.inputValue}}</div>`);
 
-    assert.dom(this.element).hasText('');
+    assert.dom(this.element).hasText('2001::85a3::8a2e:370:7334');
   });
+
+  ['srv-app01', 'cafe', 'host.example.com.', 'host_01.corp.example.com'].forEach(
+    (address) => {
+      test(`it renders unrecognized address ${address} as provided`, async function (assert) {
+        this.set('inputValue', address);
+
+        await render(hbs`<div>{{format-ipaddr this.inputValue}}</div>`);
+
+        assert.dom(this.element).hasText(address);
+      });
+    }
+  );
 
   test('it should return a collapsed IPv6 address', async function (assert) {
     this.set('inputValue', '2001:0db8:0000:0000:0000:ff00:0042:8329');
