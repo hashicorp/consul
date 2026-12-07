@@ -1,0 +1,3 @@
+```release-note:bug
+state: fix a bug where destroying a session invalidated other live sessions with the same name on the same node and released their KV locks.
+```
