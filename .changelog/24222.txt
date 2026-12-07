@@ -1,0 +1,3 @@
+```release-note:bug
+connect: Strip the `x-forwarded-client-cert` header at terminating gateways before forwarding requests to external services. This prevents oversized request headers, and the resulting HTTP 400 errors from upstreams, when traffic fails over through peered mesh gateways.
+```
