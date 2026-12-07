@@ -95,6 +95,13 @@ module(
         await page().instances.objectAt(0).instance();
         assertInstanceRequests();
         assert.equal(currentURL(), nspaceURL(nspace, detailURL));
+
+        const headerRect = document.querySelector('.app-view > header').getBoundingClientRect();
+        const tabsRect = document.querySelector('.hds-tabs').getBoundingClientRect();
+        assert.ok(
+          headerRect.bottom <= tabsRect.top,
+          'instance header encloses floated metadata above tabs without overlapping'
+        );
       }
     );
   }
