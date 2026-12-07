@@ -33,6 +33,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/grpc-external/services/peerstream"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
@@ -1810,6 +1811,144 @@ func TestLeader_PeeringMetrics_emitPeeringMetrics(t *testing.T) {
 
 		require.Equal(r, float32(0), healthyMetric3.Value)
 	})
+}
+
+// Test that consul.peering.healthy is 1 on both the dialing and the accepting leader while the peering is
+// connected, including after the stream reconnects to the same accepting leader.
+func TestLeader_PeeringMetrics_HealthyOnDialerAndAfterReconnect(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	ca := connect.TestCA(t, nil)
+	_, acceptingServer := testServerWithConfig(t, func(c *Config) {
+		c.NodeName = "acceptingServer.dc1"
+		c.Datacenter = "dc1"
+		c.TLSConfig.Domain = "consul"
+		c.GRPCTLSPort = freeport.GetOne(t)
+		c.CAConfig = &structs.CAConfiguration{
+			ClusterID: connect.TestClusterID,
+			Provider:  structs.ConsulCAProvider,
+			Config: map[string]interface{}{
+				"PrivateKey": ca.SigningKey,
+				"RootCert":   ca.RootCert,
+			},
+		}
+	})
+	testrpc.WaitForLeader(t, acceptingServer.RPC, "dc1")
+
+	// The dialer reaches the accepting server through a proxy so the test can sever the stream without a
+	// leader change on either side.
+	proxy := newCuttableTCPProxy(t, fmt.Sprintf("127.0.0.1:%d", acceptingServer.config.GRPCTLSPort))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	t.Cleanup(cancel)
+
+	conn, err := grpc.DialContext(ctx, acceptingServer.config.RPCAddr.String(),
+		grpc.WithContextDialer(newServerDialer(acceptingServer.config.RPCAddr.String())),
+		//nolint:staticcheck
+		grpc.WithInsecure(),
+		grpc.WithBlock())
+	require.NoError(t, err)
+	defer conn.Close()
+
+	acceptingClient := pbpeering.NewPeeringServiceClient(conn)
+	resp, err := acceptingClient.GenerateToken(ctx, &pbpeering.GenerateTokenRequest{PeerName: "my-peer-dialing-server"})
+	require.NoError(t, err)
+	tokenJSON, err := base64.StdEncoding.DecodeString(resp.PeeringToken)
+	require.NoError(t, err)
+	var token structs.PeeringToken
+	require.NoError(t, json.Unmarshal(tokenJSON, &token))
+	acceptorSidePeeringID := token.PeerID
+
+	token.ServerAddresses = []string{proxy.Addr()}
+	tokenJSON, err = json.Marshal(&token)
+	require.NoError(t, err)
+
+	_, dialingServer := testServerWithConfig(t, func(c *Config) {
+		c.NodeName = "dialing-server.dc2"
+		c.Datacenter = "dc2"
+		c.PrimaryDatacenter = "dc2"
+		c.PeeringEnabled = true
+	})
+	testrpc.WaitForLeader(t, dialingServer.RPC, "dc2")
+
+	dialingConn, err := grpc.DialContext(ctx, dialingServer.config.RPCAddr.String(),
+		grpc.WithContextDialer(newServerDialer(dialingServer.config.RPCAddr.String())),
+		//nolint:staticcheck
+		grpc.WithInsecure(),
+		grpc.WithBlock())
+	require.NoError(t, err)
+	defer dialingConn.Close()
+
+	dialingClient := pbpeering.NewPeeringServiceClient(dialingConn)
+	_, err = dialingClient.Establish(ctx, &pbpeering.EstablishRequest{
+		PeerName:     "my-peer-accepting-server",
+		PeeringToken: base64.StdEncoding.EncodeToString(tokenJSON),
+	})
+	require.NoError(t, err)
+
+	p, err := dialingClient.PeeringRead(ctx, &pbpeering.PeeringReadRequest{Name: "my-peer-accepting-server"})
+	require.NoError(t, err)
+	dialerSidePeeringID := p.Peering.ID
+
+	streamStatus := func(r require.TestingT, s *Server, peeringID string) peerstream.Status {
+		status, found := s.peerStreamServer.StreamStatus(peeringID)
+		require.True(r, found)
+		return status
+	}
+	retry.Run(t, func(r *retry.R) {
+		require.True(r, streamStatus(r, dialingServer, dialerSidePeeringID).Connected)
+		require.True(r, streamStatus(r, acceptingServer, acceptorSidePeeringID).Connected)
+	})
+
+	assert.Equal(t, float32(1), peeringHealthyGauge(t, dialingServer, dialerSidePeeringID), "dialer, first connection")
+	assert.Equal(t, float32(1), peeringHealthyGauge(t, acceptingServer, acceptorSidePeeringID), "acceptor, first connection")
+
+	// Sever the stream and wait for both sides to notice and reconnect. Neither leader changes, so the accepting
+	// leader reuses its tracker entry for the new stream. Poll often: the disconnected window lasts only until
+	// the dialer's next retry.
+	proxy.Cut()
+	var dialerSawDisconnect, acceptorSawDisconnect, reconnected bool
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) && !reconnected {
+		ds := streamStatus(t, dialingServer, dialerSidePeeringID)
+		as := streamStatus(t, acceptingServer, acceptorSidePeeringID)
+		dialerSawDisconnect = dialerSawDisconnect || !ds.Connected
+		acceptorSawDisconnect = acceptorSawDisconnect || !as.Connected
+		reconnected = dialerSawDisconnect && acceptorSawDisconnect && ds.Connected && as.Connected
+		time.Sleep(10 * time.Millisecond)
+	}
+	require.True(t, dialerSawDisconnect, "dialing server never noticed the severed stream")
+	require.True(t, acceptorSawDisconnect, "accepting server never noticed the severed stream")
+	require.True(t, reconnected, "stream did not reconnect")
+
+	assert.Equal(t, float32(1), peeringHealthyGauge(t, dialingServer, dialerSidePeeringID), "dialer, after reconnect")
+	assert.Equal(t, float32(1), peeringHealthyGauge(t, acceptingServer, acceptorSidePeeringID), "acceptor, after reconnect")
+}
+
+// peeringHealthyGauge emits s's peering metrics once and returns the consul.peering.healthy value for the given
+// local peering ID.
+func peeringHealthyGauge(t *testing.T, s *Server, peeringID string) float32 {
+	t.Helper()
+
+	sink := metrics.NewInmemSink(time.Minute, time.Minute)
+	cfg := metrics.DefaultConfig("us-west")
+	cfg.EnableHostname = false
+	met, err := metrics.New(cfg, sink)
+	require.NoError(t, err)
+	require.NoError(t, s.emitPeeringMetricsOnce(met))
+
+	intervals := sink.Data()
+	require.Len(t, intervals, 1)
+	// Match on the peer_id label only, so the partition label emitted on Enterprise doesn't matter.
+	for key, gauge := range intervals[0].Gauges {
+		if strings.HasPrefix(key, "us-west.consul.peering.healthy;") && strings.Contains(key, "peer_id="+peeringID) {
+			return gauge.Value
+		}
+	}
+	t.Fatalf("no consul.peering.healthy gauge for peering %s", peeringID)
+	return 0
 }
 
 // Test that the leader doesn't start its peering deletion routing when
