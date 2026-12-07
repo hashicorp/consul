@@ -26,6 +26,25 @@ as a named argument to disable/turn that off. In which case, encode should be
 default and a knob provided to turn it off (at the time of writing our primary
 usecase is to encode).
 
+Dashboard URL templates (`ui_config.dashboard_url_templates.service`) pass
+`Datacenter` and a `Service` hash with `Name`, `Namespace`, `Partition`, and
+`Meta`, so a template can link out using service metadata:
+
+```hbs preview-template
+<figure>
+  {{render-template 'http://localhost/d/{{Service.Meta.dashboard}}'
+    (hash
+      Service=(hash
+        Name="Hello-Service"
+        Meta=(hash dashboard="abc123")
+      )
+    )
+  }}
+  <figcaption>^ that is the rendered template</figcaption>
+</figure>
+
+```
+
 Currently supported separators are mustache style `{{VariableName}}`, although
 we would like to add Javascript style `${VariableName}` separators in the future
 and transition to default to those whilst remaining backwards compatible.

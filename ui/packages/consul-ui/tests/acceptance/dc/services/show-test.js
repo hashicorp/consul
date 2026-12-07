@@ -240,6 +240,22 @@ module('Acceptance | dc / services / show: Show Service', function (hooks) {
     }
   );
 
+  nspaceScenario(
+    'Scenario: Given a dashboard template has been set with service meta',
+    async function (assert, nspace) {
+      createModels('node', 1);
+      createModels('service', 1, [{ Service: { Meta: { dashboard: 'G7Z29GzMGz' } } }]);
+      setUiConfig({
+        dashboard_url_templates: {
+          service: 'https://something.com/d/{{Service.Meta.dashboard}}',
+        },
+      });
+
+      await visitService(nspace);
+      assert.strictEqual(page().dashboardAnchor.href, 'https://something.com/d/G7Z29GzMGz');
+    }
+  );
+
   nspaceScenario('Scenario: With no access to service', async function (assert, nspace) {
     setPermissions({ service: { read: false } });
 
