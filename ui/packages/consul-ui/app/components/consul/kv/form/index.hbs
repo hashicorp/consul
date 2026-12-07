@@ -63,42 +63,68 @@
             <Hds::Layout::Flex @direction='column' @gap='8' as |LF|>
               {{! sits directly above the editor it switches }}
               <LF.Item style='align-self: flex-end;'>
-                <Hds::Form::Toggle::Field
-                  name='json'
-                  checked={{if this.json 'checked'}}
-                  {{on 'change' api.change}}
-                  as |F|
-                >
-                  <F.Label>Code</F.Label>
-                </Hds::Form::Toggle::Field>
+                <Hds::Layout::Flex @gap='24' @align='center' as |LF2|>
+                  <LF2.Item>
+                    <Hds::Form::Toggle::Field
+                      name='json'
+                      checked={{if this.json 'checked'}}
+                      {{on 'change' api.change}}
+                      as |F|
+                    >
+                      <F.Label>Code</F.Label>
+                    </Hds::Form::Toggle::Field>
+                  </LF2.Item>
+                  {{#if this.json}}
+                    <LF2.Item>
+                      <Hds::Form::Select::Field
+                        name='language'
+                        {{on 'change' api.change}}
+                        as |F|
+                      >
+                        <F.Label>Language</F.Label>
+                        {{#each this.languages as |lang|}}
+                          <F.Options>
+                            <option
+                              value={{lang.value}}
+                              selected={{eq this.language lang.value}}
+                            >{{lang.label}}</option>
+                          </F.Options>
+                        {{/each}}
+                      </Hds::Form::Select::Field>
+                    </LF2.Item>
+                  {{/if}}
+                </Hds::Layout::Flex>
               </LF.Item>
               <label class='type-text consul-kv-form__value{{if api.data.error.Value " has-error"}}'>
                 {{#if this.json}}
-                  {{#if isDisabled}}
-                    <Hds::CodeBlock
-                      @language='bash'
-                      @value={{atob api.data.Value}}
-                      @ariaLabel='value'
-                      as |CB|
-                    >
-                      <CB.Title @tag='h2'>Value</CB.Title>
-                    </Hds::CodeBlock>
-                  {{else}}
-                    <Hds::CodeEditor
-                      class='consul-kv-form__editor'
-                      @name='Value'
-                      @readonly={{isDisabled}}
-                      @value={{atob api.data.Value}}
-                      @onInput={{action api.change 'value'}}
-                      @language='yaml'
-                      @ariaLabel='value'
-                      @hasLineWrapping={{true}}
-                      @hasCopyButton={{true}}
-                      as |CE|
-                    >
-                      <CE.Title @tag='h2'>Value</CE.Title>
-                    </Hds::CodeEditor>
-                  {{/if}}
+                  {{#each (array this.language) key="@identity"}}
+                    {{#if isDisabled}}
+                      <Hds::CodeBlock
+                        @language={{this.codeBlockLanguage}}
+                        @value={{atob api.data.Value}}
+                        @ariaLabel='value'
+                        as |CB|
+                      >
+                        <CB.Title @tag='h2'>Value</CB.Title>
+                      </Hds::CodeBlock>
+                    {{else}}
+                      <Hds::CodeEditor
+                        class='consul-kv-form__editor'
+                        @name='Value'
+                        @readonly={{isDisabled}}
+                        @value={{atob api.data.Value}}
+                        @onInput={{action api.change 'value'}}
+                        @language={{this.editorLanguage}}
+                        @customExtensions={{this.editorExtensions}}
+                        @ariaLabel='value'
+                        @hasLineWrapping={{true}}
+                        @hasCopyButton={{true}}
+                        as |CE|
+                      >
+                        <CE.Title @tag='h2'>Value</CE.Title>
+                      </Hds::CodeEditor>
+                    {{/if}}
+                  {{/each}}
                 {{else}}
                   <span>Value</span>
                   <textarea
