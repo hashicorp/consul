@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
@@ -449,18 +448,12 @@ func (r *apiGatewayReconciler) reconcileRoute(_ context.Context, req controller.
 		return nil
 	}
 
-	var triggerOnce sync.Once
 	for _, service := range route.GetServiceNames() {
 		_, chainSet, err := store.ReadDiscoveryChainConfigEntries(ws, service.Name, pointerTo(service.EnterpriseMeta))
 		if err != nil {
 			logger.Warn("error reading discovery chain", "error", err)
 			return err
 		}
-
-		// trigger a watch since we now need to check when the discovery chain gets updated
-		triggerOnce.Do(func() {
-			r.controller.AddTrigger(req, ws.WatchCtx)
-		})
 
 		// make sure that we can actually compile a discovery chain based on this route
 		// the main check is to make sure that all of the protocols align
@@ -485,10 +478,15 @@ func (r *apiGatewayReconciler) reconcileRoute(_ context.Context, req controller.
 		updater.SetCondition(routeAccepted())
 	}
 
-	// if we have no upstream targets, then set the route as invalid
-	// this should already happen in the validation check on write, but
-	// we'll do it here too just in case
-	if len(route.GetServiceNames()) == 0 {
+	if len(route.GetServiceNames()) > 0 {
+		// trigger a watch since we now need to check when the discovery chain gets updated.
+		// This must happen after all reads: WatchCtx iterates ws concurrently, and
+		// further ReadDiscoveryChainConfigEntries calls would write to the same map.
+		r.controller.AddTrigger(req, ws.WatchCtx)
+	} else {
+		// if we have no upstream targets, then set the route as invalid
+		// this should already happen in the validation check on write, but
+		// we'll do it here too just in case
 		updater.SetCondition(routeNoUpstreams())
 	}
 
@@ -565,6 +563,11 @@ func NewAPIGatewayController(fsm *fsm.FSM, publisher state.EventPublisher, updat
 	).Subscribe(
 		&stream.SubscribeRequest{
 			Topic:   state.EventTopicInlineCertificate,
+			Subject: stream.SubjectWildcard,
+		},
+	).Subscribe(
+		&stream.SubscribeRequest{
+			Topic:   state.EventTopicFileSystemCertificate,
 			Subject: stream.SubjectWildcard,
 		},
 	).Subscribe(
@@ -1232,7 +1235,7 @@ func requestLogger(logger hclog.Logger, request controller.Request) hclog.Logger
 // certificateRequestLogger returns a logger that adds some certificate-specific fields to the given logger
 func certificateRequestLogger(logger hclog.Logger, request controller.Request) hclog.Logger {
 	meta := request.Meta
-	return logger.With("inline-certificate", request.Name, "namespace", meta.NamespaceOrDefault(), "partition", meta.PartitionOrDefault())
+	return logger.With("certificate", request.Name, "kind", request.Kind, "namespace", meta.NamespaceOrDefault(), "partition", meta.PartitionOrDefault())
 }
 
 // gatewayRequestLogger returns a logger that adds some gateway-specific fields to the given logger

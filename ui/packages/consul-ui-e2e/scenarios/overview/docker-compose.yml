@@ -1,0 +1,37 @@
+# Copyright IBM Corp. 2024, 2026
+# SPDX-License-Identifier: BUSL-1.1
+
+# Three Consul servers; only node-primary publishes HTTP, on the fixed :8500.
+# -dev is always a single server, so these are real servers with the UI on.
+x-server: &server
+  image: ${CONSUL_IMAGE:-hashicorp/consul:1.20}
+  environment:
+    # Only used when CONSUL_IMAGE is an Enterprise image (EDITION=ent runs).
+    - CONSUL_LICENSE=${CONSUL_LICENSE:-}
+  healthcheck:
+    test: ["CMD", "consul", "info"]
+    interval: 3s
+    timeout: 2s
+    retries: 20
+
+services:
+  consul:
+    <<: *server
+    command: >-
+      agent -server -bootstrap-expect=3 -ui -client 0.0.0.0 -node node-primary -dns-port=-1
+      -retry-join=consul-2 -retry-join=consul-3
+      -hcl 'autopilot { server_stabilization_time = "1s" } performance { raft_multiplier = 1 }'
+    ports:
+      - "8500:8500"
+  consul-2:
+    <<: *server
+    command: >-
+      agent -server -bootstrap-expect=3 -ui -client 0.0.0.0 -node server-2 -dns-port=-1
+      -retry-join=consul -retry-join=consul-3
+      -hcl 'autopilot { server_stabilization_time = "1s" } performance { raft_multiplier = 1 }'
+  consul-3:
+    <<: *server
+    command: >-
+      agent -server -bootstrap-expect=3 -ui -client 0.0.0.0 -node server-3 -dns-port=-1
+      -retry-join=consul -retry-join=consul-2
+      -hcl 'autopilot { server_stabilization_time = "1s" } performance { raft_multiplier = 1 }'

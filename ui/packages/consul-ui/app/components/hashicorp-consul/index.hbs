@@ -12,8 +12,12 @@
       region below. Silencing just the announced text here — rather than
       disabling @hasA11yRefocus outright — keeps the narrator's other jobs
       intact: it's also what renders the "Skip to main content" link and
-      moves focus on route change. }}
-    <Hds::AppHeader @a11yRefocusNavigationText="">
+      moves focus on route change. Route changes made by activating a TabNav
+      tab are excluded so focus stays on the tab (see navigation-focus). }}
+    <Hds::AppHeader
+      @a11yRefocusNavigationText=""
+      @a11yRefocusRouteChangeValidator={{this.navigationFocus.routeChangeValidator}}
+    >
       <:logo>
         <Hds::AppHeader::HomeLink
           @icon='consul'
@@ -229,8 +233,7 @@
       <div data-test-footer id="contentinfo">
         {{! @color='disabled' rendered #8c909c on #fafafa (3.05:1, fails
           AA's 4.5:1) — this text isn't an actually-disabled control, so use
-          'faint' (5.19:1) instead, HDS's token for muted-but-readable text.
-          See docs/a11y-audit/01-shared-chrome.md #1 }}
+          'faint' (5.19:1) instead, HDS's token for muted-but-readable text. }}
         <Hds::Text::Display
           @size='100'
           @color='faint'
