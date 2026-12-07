@@ -16,6 +16,14 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+func Test_makeNamedDefaultRouteWithLB_stripForwardClientCertHeader(t *testing.T) {
+	route, err := makeNamedDefaultRouteWithLB("test-cluster", nil, 0, false, false)
+	require.NoError(t, err)
+	require.Len(t, route.VirtualHosts, 1)
+	require.Len(t, route.VirtualHosts[0].Routes, 1)
+	require.Equal(t, []string{"x-forwarded-client-cert"}, route.VirtualHosts[0].Routes[0].GetRequestHeadersToRemove())
+}
+
 func TestEnvoyLBConfig_InjectToRouteAction(t *testing.T) {
 	var tests = []struct {
 		name     string

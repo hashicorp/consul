@@ -1,6 +1,6 @@
 module github.com/hashicorp/consul
 
-go 1.26.10
+go 1.26.11
 
 replace (
 	github.com/hashicorp/consul/api => ./api
@@ -48,11 +48,11 @@ require (
 	github.com/hashicorp/cap v0.16.0
 	github.com/hashicorp/consul-awsauth v0.0.0-20260422051333-7081e010a74d
 	github.com/hashicorp/consul-net-rpc v0.0.0-20260422052036-0160352460d6
-	github.com/hashicorp/consul/api v1.35.0
-	github.com/hashicorp/consul/envoyextensions v0.11.1
-	github.com/hashicorp/consul/proto-public v0.9.0
-	github.com/hashicorp/consul/sdk v0.19.0
-	github.com/hashicorp/consul/troubleshoot v0.10.1
+	github.com/hashicorp/consul/api v1.35.1
+	github.com/hashicorp/consul/envoyextensions v0.11.2
+	github.com/hashicorp/consul/proto-public v0.9.1
+	github.com/hashicorp/consul/sdk v0.19.1
+	github.com/hashicorp/consul/troubleshoot v0.10.2
 	github.com/hashicorp/go-bexpr v0.1.2
 	github.com/hashicorp/go-checkpoint v0.5.0
 	github.com/hashicorp/go-cleanhttp v0.5.2
@@ -66,7 +66,6 @@ require (
 	github.com/hashicorp/go-multierror v1.1.1
 	github.com/hashicorp/go-raftchunking v0.7.0
 	github.com/hashicorp/go-retryablehttp v0.7.8
-	github.com/hashicorp/go-rootcerts v1.0.2
 	github.com/hashicorp/go-secure-stdlib/awsutil/v2 v2.1.2
 	github.com/hashicorp/go-sockaddr v1.0.7
 	github.com/hashicorp/go-syslog v1.0.0
@@ -211,6 +210,7 @@ require (
 	github.com/hashicorp/errwrap v1.1.0 // indirect
 	github.com/hashicorp/go-discover/provider/gce v0.0.0-20260729160347-bd352ec235a2 // indirect
 	github.com/hashicorp/go-msgpack/v2 v2.1.5 // indirect
+	github.com/hashicorp/go-rootcerts v1.0.2 // indirect
 	github.com/hashicorp/go-secure-stdlib/parseutil v0.2.0 // indirect
 	github.com/hashicorp/go-secure-stdlib/strutil v0.1.2 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect

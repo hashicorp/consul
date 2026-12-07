@@ -330,18 +330,22 @@ func makeNamedDefaultRouteWithLB(clusterName string, lb *structs.LoadBalancer, t
 		action.Route.Timeout = durationpb.New(timeout)
 	}
 
+	defaultRoute := &envoy_route_v3.Route{
+		Match:  makeDefaultRouteMatch(),
+		Action: action,
+	}
+	// The terminating gateway is the last mesh hop. XFCC is only needed by its
+	// RBAC filter for peered intentions, so don't forward the (potentially
+	// multi-hop, multi-KB) header to the external service.
+	stripForwardClientCertHeaderFromRoute(defaultRoute)
+
 	route := &envoy_route_v3.RouteConfiguration{
 		Name: clusterName,
 		VirtualHosts: []*envoy_route_v3.VirtualHost{
 			{
 				Name:    clusterName,
 				Domains: []string{"*"},
-				Routes: []*envoy_route_v3.Route{
-					{
-						Match:  makeDefaultRouteMatch(),
-						Action: action,
-					},
-				},
+				Routes:  []*envoy_route_v3.Route{defaultRoute},
 			},
 		},
 	}

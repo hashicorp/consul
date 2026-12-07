@@ -7,6 +7,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
+      - '.github/workflows/frontend.yml'
+      - '.github/workflows/reusable-ui-e2e.yml'
       - 'ui/**'
   workflow_dispatch: {}
 
@@ -187,6 +189,15 @@ jobs:
       - name: Test Coverage CI
         working-directory: ui/packages/consul-ui
         run: make test-coverage-ci
+
+  # Scenario-based E2E (ui/packages/consul-ui-e2e) against the UI built into a
+  # Consul binary from this commit. Advisory until it is made a required check.
+  e2e-scenarios:
+    if: ${{ github.event_name != 'schedule' }}
+    uses: ./.github/workflows/reusable-ui-e2e.yml
+    with:
+      advisory: true
+    secrets: inherit
 
   e2e-tests:
     needs: setup

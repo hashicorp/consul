@@ -1,6 +1,6 @@
 module github.com/hashicorp/consul/troubleshoot
 
-go 1.26.10
+go 1.26.11
 
 replace (
 	github.com/hashicorp/consul/api => ../api
@@ -26,9 +26,9 @@ require (
 	github.com/envoyproxy/go-control-plane/envoy v1.37.0
 	github.com/envoyproxy/go-control-plane/ratelimit v0.1.0
 	github.com/envoyproxy/go-control-plane/xdsmatcher v0.14.0
-	github.com/hashicorp/consul/api v1.35.0
-	github.com/hashicorp/consul/envoyextensions v0.11.1
-	github.com/hashicorp/consul/sdk v0.19.0
+	github.com/hashicorp/consul/api v1.35.1
+	github.com/hashicorp/consul/envoyextensions v0.11.2
+	github.com/hashicorp/consul/sdk v0.19.1
 	github.com/stretchr/testify v1.11.1
 	google.golang.org/protobuf v1.36.11
 )

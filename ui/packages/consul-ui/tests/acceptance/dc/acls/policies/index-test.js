@@ -3,12 +3,9 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-// Native QUnit port of tests/acceptance/dc/acls/policies/index.feature.
-//
-// The `.feature` used `I type "..." into "input[type=search]"` which matched
-// ambiguously under ENT (the side-nav namespace selector also renders an
-// `input[type=search]`). Using the FilterBar-specific `.hds-filter-bar__search`
-// selector removes the ambiguity.
+// Search uses the FilterBar-specific `.hds-filter-bar__search` selector: under
+// Enterprise the side-nav namespace selector also renders an
+// `input[type=search]`.
 
 import { module } from 'qunit';
 import { fillIn } from '@ember/test-helpers';
@@ -20,6 +17,7 @@ import {
   api,
   visit,
   page,
+  find,
   currentURL,
 } from 'consul-ui/tests/helpers/acceptance';
 
@@ -65,6 +63,15 @@ module('Acceptance | dc / acls / policies / index: ACL Policy List', function (h
     );
   });
 
-  // The global-management policy scenario is @ignored in the original feature;
-  // preserve as a no-op skipped test to keep the tracker consistent.
+  // The original scenario was `@ignore`d. It is kept as a skipped test with its
+  // steps so it can be un-skipped later; note that it never had any setup steps
+  // (no datacenter, policies or visit).
+  nspaceScenario(
+    "Scenario: The global-managment policy can't be deleted",
+    async function (assert) {
+      await find('policies.actions')();
+      assert.throws(() => find('policies.delete')(), /Element not found|PageObject not found/);
+    },
+    { ignore: true }
+  );
 });
