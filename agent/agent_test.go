@@ -1826,6 +1826,44 @@ func TestAgent_AddCheck_ExecRemoteDisable(t *testing.T) {
 	requireCheckMissing(t, a, "mem")
 }
 
+func TestAgent_AddCheck_FailedReRegisterKeepsExistingCheck(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	health := &structs.HealthCheck{
+		Node:    "foo",
+		CheckID: "mem",
+		Name:    "memory util",
+		Status:  api.HealthPassing,
+	}
+	require.NoError(t, a.AddCheck(health, &structs.CheckType{TTL: time.Hour}, false, "", ConfigSourceRemote))
+
+	// Re-registering the same check ID with a definition the agent refuses
+	// must not drop the check that is already registered.
+	health = &structs.HealthCheck{
+		Node:    "foo",
+		CheckID: "mem",
+		Name:    "memory util",
+	}
+	chk := &structs.CheckType{
+		ScriptArgs: []string{"exit", "0"},
+		Interval:   15 * time.Second,
+	}
+	err := a.AddCheck(health, chk, false, "", ConfigSourceRemote)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "Scripts are disabled on this agent from remote calls")
+
+	check := requireCheckExists(t, a, "mem")
+	require.Equal(t, api.HealthPassing, check.Status)
+}
+
 func TestAgent_AddCheck_GRPC(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
