@@ -91,6 +91,11 @@ type Config struct {
 	// Datacenter is the datacenter this Consul server represents.
 	Datacenter string
 
+	// DNSDomain and DNSAltDomain are the agent's DNS domains. They are sent to
+	// dataplanes so their DNS proxy recognizes Consul names.
+	DNSDomain    string
+	DNSAltDomain string
+
 	// PrimaryDatacenter is the authoritative datacenter for features like ACLs
 	// and Connect.
 	PrimaryDatacenter string

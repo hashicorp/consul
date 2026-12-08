@@ -12,13 +12,14 @@
 package pbdataplane
 
 import (
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
+
 	_ "github.com/hashicorp/consul/proto-public/annotations/ratelimit"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
 )
 
 const (
@@ -428,13 +429,19 @@ type GetEnvoyBootstrapParamsResponse struct {
 	// If the service is a connect proxy it will be the name of
 	// the proxy's destination service, for gateways it will be the gateway
 	// service's name.
-	Identity      string           `protobuf:"bytes,10,opt,name=identity,proto3" json:"identity,omitempty"`
-	Namespace     string           `protobuf:"bytes,3,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	Partition     string           `protobuf:"bytes,4,opt,name=partition,proto3" json:"partition,omitempty"`
-	Datacenter    string           `protobuf:"bytes,5,opt,name=datacenter,proto3" json:"datacenter,omitempty"`
-	Config        *structpb.Struct `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
-	NodeName      string           `protobuf:"bytes,8,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
-	AccessLogs    []string         `protobuf:"bytes,9,rep,name=access_logs,json=accessLogs,proto3" json:"access_logs,omitempty"`
+	Identity   string           `protobuf:"bytes,10,opt,name=identity,proto3" json:"identity,omitempty"`
+	Namespace  string           `protobuf:"bytes,3,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Partition  string           `protobuf:"bytes,4,opt,name=partition,proto3" json:"partition,omitempty"`
+	Datacenter string           `protobuf:"bytes,5,opt,name=datacenter,proto3" json:"datacenter,omitempty"`
+	Config     *structpb.Struct `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
+	NodeName   string           `protobuf:"bytes,8,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	AccessLogs []string         `protobuf:"bytes,9,rep,name=access_logs,json=accessLogs,proto3" json:"access_logs,omitempty"`
+	// dns_domain is the server's configured DNS domain (e.g. "consul"), without
+	// a trailing dot. Dataplanes use it to recognize Consul DNS names.
+	DnsDomain string `protobuf:"bytes,12,opt,name=dns_domain,json=dnsDomain,proto3" json:"dns_domain,omitempty"`
+	// dns_alt_domain is the server's optional alternate DNS domain, without a
+	// trailing dot. Empty when not configured.
+	DnsAltDomain  string `protobuf:"bytes,13,opt,name=dns_alt_domain,json=dnsAltDomain,proto3" json:"dns_alt_domain,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -526,6 +533,20 @@ func (x *GetEnvoyBootstrapParamsResponse) GetAccessLogs() []string {
 	return nil
 }
 
+func (x *GetEnvoyBootstrapParamsResponse) GetDnsDomain() string {
+	if x != nil {
+		return x.DnsDomain
+	}
+	return ""
+}
+
+func (x *GetEnvoyBootstrapParamsResponse) GetDnsAltDomain() string {
+	if x != nil {
+		return x.DnsAltDomain
+	}
+	return ""
+}
+
 var File_pbdataplane_dataplane_proto protoreflect.FileDescriptor
 
 const file_pbdataplane_dataplane_proto_rawDesc = "" +
@@ -545,7 +566,7 @@ const file_pbdataplane_dataplane_proto_rawDesc = "" +
 	"\bproxy_id\x18\x06 \x01(\tR\aproxyId\x12\x1c\n" +
 	"\tpartition\x18\x04 \x01(\tR\tpartition\x12\x1c\n" +
 	"\tnamespace\x18\x05 \x01(\tR\tnamespaceB\v\n" +
-	"\tnode_spec\"\xb8\x02\n" +
+	"\tnode_spec\"\xfd\x02\n" +
 	"\x1fGetEnvoyBootstrapParamsResponse\x12\x1c\n" +
 	"\aservice\x18\x02 \x01(\tB\x02\x18\x01R\aservice\x12\x1a\n" +
 	"\bidentity\x18\n" +
@@ -558,7 +579,10 @@ const file_pbdataplane_dataplane_proto_rawDesc = "" +
 	"\x06config\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x06config\x12\x1b\n" +
 	"\tnode_name\x18\b \x01(\tR\bnodeName\x12\x1f\n" +
 	"\vaccess_logs\x18\t \x03(\tR\n" +
-	"accessLogsJ\x04\b\x01\x10\x02J\x04\b\v\x10\fJ\x04\b\a\x10\b*\xe4\x01\n" +
+	"accessLogs\x12\x1d\n" +
+	"\n" +
+	"dns_domain\x18\f \x01(\tR\tdnsDomain\x12$\n" +
+	"\x0edns_alt_domain\x18\r \x01(\tR\fdnsAltDomainJ\x04\b\x01\x10\x02J\x04\b\v\x10\fJ\x04\b\a\x10\b*\xe4\x01\n" +
 	"\x11DataplaneFeatures\x12\"\n" +
 	"\x1eDATAPLANE_FEATURES_UNSPECIFIED\x10\x00\x12$\n" +
 	" DATAPLANE_FEATURES_WATCH_SERVERS\x10\x01\x122\n" +

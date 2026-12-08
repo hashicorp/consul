@@ -331,6 +331,7 @@ func newConfigSnapshotFromServiceInstance(s serviceInstance, config stateConfig)
 		Datacenter:            config.source.Datacenter,
 		Locality:              GatewayKey{Datacenter: config.source.Datacenter, Partition: s.proxyID.PartitionOrDefault()},
 		ServerSNIFn:           config.serverSNIFn,
+		DNSConfig:             config.dnsConfig,
 		IntentionDefaultAllow: config.intentionDefaultAllow,
 		LocalizedDNSEnabled:   config.featureGate != nil && config.featureGate.Enabled(featuregate.LocalizedDNS),
 	}
