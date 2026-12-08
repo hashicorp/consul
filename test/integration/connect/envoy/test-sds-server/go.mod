@@ -1,6 +1,6 @@
 module test-sds-server
 
-go 1.26.11
+go 1.27.4
 
 require (
 	github.com/envoyproxy/go-control-plane v0.14.0

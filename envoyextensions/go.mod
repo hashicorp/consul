@@ -1,6 +1,6 @@
 module github.com/hashicorp/consul/envoyextensions
 
-go 1.26.11
+go 1.27.4
 
 replace (
 	github.com/hashicorp/consul/api => ../api

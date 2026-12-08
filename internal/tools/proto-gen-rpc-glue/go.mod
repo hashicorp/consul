@@ -1,6 +1,6 @@
 module github.com/hashicorp/consul/internal/tools/proto-gen-rpc-glue
 
-go 1.26.11
+go 1.27.4
 
 require github.com/stretchr/testify v1.11.1
 
