@@ -1401,6 +1401,8 @@ func newConsulConfig(runtimeCfg *config.RuntimeConfig, logger hclog.Logger) (*co
 	// todo(fs): these are now always set in the runtime runtimeCfg so we can simplify this
 	// todo(fs): or is there a reason to keep it like that?
 	cfg.Datacenter = runtimeCfg.Datacenter
+	cfg.DNSDomain = runtimeCfg.DNSDomain
+	cfg.DNSAltDomain = runtimeCfg.DNSAltDomain
 	cfg.PrimaryDatacenter = runtimeCfg.PrimaryDatacenter
 	cfg.DataDir = runtimeCfg.DataDir
 	cfg.NodeName = runtimeCfg.NodeName

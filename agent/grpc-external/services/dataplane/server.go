@@ -26,6 +26,10 @@ type Config struct {
 	ACLResolver ACLResolver
 	// Datacenter of the Consul server this gRPC server is hosted on
 	Datacenter string
+	// DNSDomain and DNSAltDomain are the server's DNS domains, returned to
+	// dataplanes in their bootstrap params.
+	DNSDomain    string
+	DNSAltDomain string
 }
 
 type StateStore interface {

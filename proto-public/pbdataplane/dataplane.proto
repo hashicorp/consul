@@ -102,6 +102,13 @@ message GetEnvoyBootstrapParamsResponse {
 
   string node_name = 8;
   repeated string access_logs = 9;
+
+  // dns_domain is the server's configured DNS domain (e.g. "consul"), without
+  // a trailing dot. Dataplanes use it to recognize Consul DNS names.
+  string dns_domain = 12;
+  // dns_alt_domain is the server's optional alternate DNS domain, without a
+  // trailing dot. Empty when not configured.
+  string dns_alt_domain = 13;
 }
 
 service DataplaneService {

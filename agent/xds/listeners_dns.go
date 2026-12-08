@@ -61,7 +61,8 @@ const (
 
 // makeInlineDNSListener builds the inline virtual DNS UDP listener for a connect
 // proxy. It contains a dns_filter configured with an inline DNS table mapping
-// each upstream's virtual FQDN (e.g. "db.virtual.default.ns.default.ap.dc1.dc.consul")
+// each upstream's virtual FQDN (e.g. "db.virtual.default.ns.default.ap.dc1.dc.consul",
+// with the agent's domain and alt_domain as the suffix)
 // to its virtual IP(s), built from the catalog data in the config snapshot.
 //
 // The listener is part of the LDS resources for the proxy, so it is recomputed
@@ -157,21 +158,26 @@ func makeVirtualDNSDomains(cfgSnap *proxycfg.ConfigSnapshot) []*envoy_dns_table_
 		}
 
 		for _, portName := range portNames {
-			fqdn := virtualFQDNForUpstream(cfgSnap, uid, portName)
-			for _, addr := range virtualIPsForChain(cfgSnap, uid, chain, portName) {
-				addEntry(fqdn, addr)
+			addrs := virtualIPsForChain(cfgSnap, uid, chain, portName)
+			for _, fqdn := range virtualFQDNsForUpstream(cfgSnap, uid, portName) {
+				for _, addr := range addrs {
+					addEntry(fqdn, addr)
+				}
 			}
 		}
 	}
 
 	// Upstreams reached through a peer.
 	cfgSnap.ConnectProxy.PeerUpstreamEndpoints.ForEachKey(func(uid proxycfg.UpstreamID) bool {
-		if fqdn := virtualFQDNForUpstream(cfgSnap, uid, ""); fqdn != "" {
+		if fqdns := virtualFQDNsForUpstream(cfgSnap, uid, ""); len(fqdns) > 0 {
 			if nodes, ok := cfgSnap.ConnectProxy.PeerUpstreamEndpoints.Get(uid); ok {
 				// Upstreams reached through a peer are never terminating gateways, so no
 				// gateway VIP tag applies here.
-				for _, addr := range virtualIPsForNodes(nodes, "") {
-					addEntry(fqdn, addr)
+				addrs := virtualIPsForNodes(nodes, "")
+				for _, fqdn := range fqdns {
+					for _, addr := range addrs {
+						addEntry(fqdn, addr)
+					}
 				}
 			}
 		}
@@ -291,17 +297,35 @@ func virtualIPsForNodes(nodes structs.CheckServiceNodes, gatewayVIPTag string) [
 	return addrs
 }
 
-// virtualFQDNForUpstream returns the fully-expanded virtual DNS name for an upstream service.
+// virtualFQDNsForUpstream returns the fully-expanded virtual DNS names for an
+// upstream service, one per DNS domain the agent answers on (domain, then
+// alt_domain when set).
 //
 // The name carries every label that distinguishes one upstream identity from
 // another, so each identity gets its own inline-table key and a single answer:
 //
-//	[<Port>.]<Service-Name>.virtual.[<Peer>.peer.]<Namespace>.ns.<Admin-Partition>.ap.<Datacenter>.dc.consul
+//	[<Port>.]<Service-Name>.virtual.[<Peer>.peer.]<Namespace>.ns.<Admin-Partition>.ap.<Datacenter>.dc.<Domain>
 //
 // The <Port> label is present only for a named-port VIP of a multiport service,
 // and <Peer>.peer only for an upstream imported from a peer. Omitting absent
 // labels keeps local, single-port services on the original name shape.
-func virtualFQDNForUpstream(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, portName string) string {
+func virtualFQDNsForUpstream(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, portName string) []string {
+	prefix := virtualFQDNPrefixForUpstream(cfgSnap, uid, portName)
+	if prefix == "" {
+		return nil
+	}
+	domains := virtualDNSDomainsForSnapshot(cfgSnap)
+	fqdns := make([]string, 0, len(domains))
+	for _, domain := range domains {
+		fqdns = append(fqdns, prefix+"."+domain)
+	}
+	return fqdns
+}
+
+// virtualFQDNPrefixForUpstream returns the virtual DNS name for an upstream up
+// to and including the "<Datacenter>.dc" labels, without the DNS domain. It
+// returns "" when no valid name can be built.
+func virtualFQDNPrefixForUpstream(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, portName string) string {
 	if uid.Name == "" {
 		return ""
 	}
@@ -325,9 +349,36 @@ func virtualFQDNForUpstream(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.Upstr
 	if uid.Peer != "" {
 		b.WriteString(uid.Peer + ".peer.")
 	}
-	b.WriteString(uid.NamespaceOrDefault() + ".ns." + uid.PartitionOrDefault() + ".ap." + dc + ".dc.consul")
+	b.WriteString(uid.NamespaceOrDefault() + ".ns." + uid.PartitionOrDefault() + ".ap." + dc + ".dc")
 
 	return b.String()
+}
+
+// defaultVirtualDNSDomain is used when the snapshot carries no DNS domain.
+const defaultVirtualDNSDomain = "consul"
+
+// virtualDNSDomainsForSnapshot returns the normalized DNS domains (lower-case,
+// no leading/trailing dots) the inline table must cover: the agent's domain
+// first, followed by alt_domain when it is set and distinct. The result always
+// contains at least one element.
+func virtualDNSDomainsForSnapshot(cfgSnap *proxycfg.ConfigSnapshot) []string {
+	normalize := func(d string) string {
+		return strings.ToLower(strings.Trim(d, "."))
+	}
+
+	domain := defaultVirtualDNSDomain
+	var alt string
+	if cfgSnap != nil {
+		if d := normalize(cfgSnap.DNSConfig.Domain); d != "" {
+			domain = d
+		}
+		alt = normalize(cfgSnap.DNSConfig.AltDomain)
+	}
+
+	if alt == "" || alt == domain {
+		return []string{domain}
+	}
+	return []string{domain, alt}
 }
 
 // listenerNameForVirtualDNS returns the stable Envoy listener name for the inline DNS listener.

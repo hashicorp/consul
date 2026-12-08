@@ -1292,6 +1292,10 @@ type ConfigSnapshot struct {
 	// sidecars, regardless of virtual IP or recursor configuration.
 	LocalizedDNSEnabled bool
 
+	// DNSConfig is the agent's DNS domain and alt_domain, used to build
+	// the suffix of the names in the inline virtual DNS table.
+	DNSConfig DNSConfig
+
 	ServerSNIFn ServerSNIFunc
 	Roots       *structs.IndexedCARoots
 
