@@ -1,6 +1,6 @@
 module github.com/hashicorp/consul/api
 
-go 1.26.11
+go 1.27.4
 
 replace github.com/hashicorp/consul/sdk => ../sdk
 

@@ -1,6 +1,6 @@
 module github.com/hashicorp/consul/sdk
 
-go 1.26.11
+go 1.27.4
 
 require (
 	github.com/hashicorp/go-cleanhttp v0.5.2
