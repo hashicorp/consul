@@ -1,0 +1,5 @@
+{
+  "description": "Two WAN-federated datacenters (dc1 and dc2), each with its own service, so the datacenter switcher lists both and switching shows each one's data.",
+  "routes": ["/ui/dc1/services", "/ui/dc2/services"],
+  "requiresConnect": false
+}
