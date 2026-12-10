@@ -3,56 +3,194 @@
 
 # This action creates downstream PRs for PRs with backport labels defined.
 # See docs here: https://github.com/hashicorp/backport-assistant
+#
+# Triggered on push (rather than pull_request_target, which GitHub blocks on
+# public repositories unless an Actions event policy allows it). The merged PR
+# is resolved from the pushed commit and the pull_request event that
+# backport-assistant expects is rebuilt from it. backport-assistant only
+# backports PRs merged into the default branch, so only main is watched.
+#
+# Labels added after a PR was merged do not cause a push. For those, run this
+# workflow manually (Actions > Backport Assistant Runner > Run workflow) with
+# the PR number and the added label.
 
 name: Backport Assistant Runner
 
 on:
-  pull_request_target:
-    types:
-      - closed
-      - labeled
+  push:
     branches:
       - main
-      - 'release/*.*.x'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Number of the merged PR to backport"
+        required: true
+        type: string
+      label:
+        description: "Backport label added after merge (e.g. backport/2.1 or backport/ent/2.0). Leave empty only for a merged PR that was never backported."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+    steps:
+      - name: Resolve merged pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          INPUT_PR: ${{ inputs.pr_number }}
+          INPUT_LABEL: ${{ inputs.label }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ ! "$INPUT_PR" =~ ^[0-9]+$ ]]; then
+              echo "::error::pr_number must be a number, got '${INPUT_PR}'"
+              exit 1
+            fi
+            pr=$(gh api "repos/${REPO}/pulls/${INPUT_PR}")
+            if [[ "$(jq -r .merged <<< "$pr")" != "true" ]]; then
+              echo "::error::PR #${INPUT_PR} is not merged"
+              exit 1
+            fi
+            if [[ -n "$INPUT_LABEL" ]] && ! jq -e --arg l "$INPUT_LABEL" 'any(.labels[]; .name == $l)' <<< "$pr" > /dev/null; then
+              echo "::error::PR #${INPUT_PR} does not have the label '${INPUT_LABEL}'"
+              exit 1
+            fi
+            echo "pr_number=${INPUT_PR}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The commit -> PR association can lag slightly behind the push.
+          for i in $(seq 1 10); do
+            PR_NUMBER=$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
+              | jq -r --arg sha "$SHA" --arg branch "$BRANCH" \
+                  '[.[] | select(.merged_at != null and .merge_commit_sha == $sha and .base.ref == $branch)] | first | .number // empty' \
+              || true)
+            if [[ -n "$PR_NUMBER" ]]; then
+              echo "✅ Found merged PR #${PR_NUMBER} for ${SHA}"
+              echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "⏳ No merged PR associated with ${SHA} yet (attempt $i), waiting 3 seconds..."
+            sleep 3
+          done
+          echo "::error::No merged pull request into ${BRANCH} found for ${SHA}"
+          exit 1
+
   backport:
-    if: github.event.pull_request.merged
+    needs: resolve
     runs-on: ubuntu-latest
     container: hashicorpdev/backport-assistant:v0.5.8
     steps:
       - name: Run Backport Assistant for release branches
+        # The container is Alpine (sh, curl and jq; no bash or gh).
+        shell: sh
         run: |
-          backport-assistant backport -merge-method=squash
+          set -eu
+          api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}"
+          fetch_pr() {
+            curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json" "$api" > "$1"
+          }
+          # run_bpa PR_FILE ACTION [LABEL]: rebuild the pull_request event and run backport-assistant on it.
+          run_bpa() {
+            jq --arg action "$2" --arg label "${3:-}" \
+              '{action: $action, number: .number, pull_request: ., repository: .base.repo}
+               + (if $label == "" then {} else {label: {name: $label}} end)' \
+              "$1" > "${RUNNER_TEMP}/event.json"
+            echo "Running backport-assistant for PR #${PR_NUMBER} (action=$2${3:+, label=$3})"
+            GITHUB_EVENT_PATH="${RUNNER_TEMP}/event.json" GITHUB_EVENT_NAME=pull_request_target \
+              backport-assistant backport -merge-method=squash
+          }
+
+          fetch_pr "${RUNNER_TEMP}/pr-before.json"
+          if [ -n "$INPUT_LABEL" ]; then
+            run_bpa "${RUNNER_TEMP}/pr-before.json" labeled "$INPUT_LABEL"
+          else
+            run_bpa "${RUNNER_TEMP}/pr-before.json" closed
+          fi
+
+          # backport/all makes backport-assistant add the missing backport labels and
+          # stop, relying on the resulting "labeled" events. Those events no longer
+          # trigger this workflow, so replay each newly added CE label here.
+          fetch_pr "${RUNNER_TEMP}/pr-after.json"
+          added=$(jq -r -n --slurpfile before "${RUNNER_TEMP}/pr-before.json" --slurpfile after "${RUNNER_TEMP}/pr-after.json" \
+            '($after[0].labels | map(.name)) - ($before[0].labels | map(.name)) | .[] | select(test("^backport/[0-9]"))')
+          for label in $added; do
+            run_bpa "${RUNNER_TEMP}/pr-after.json" labeled "$label"
+          done
         env:
           BACKPORT_LABEL_REGEXP: "backport/(?P<target>\\d+\\.\\d+)"
           BACKPORT_TARGET_TEMPLATE: "release/{{.target}}.x"
           BACKPORT_MERGE_COMMIT: true
           GITHUB_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
           ENABLE_VERSION_MANIFESTS: true
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
+          INPUT_LABEL: ${{ inputs.label }}
+
   backport-ent:
-    if: github.event.pull_request.merged && contains(join(github.event.pull_request.labels.*.name), 'backport/ent')
+    needs:
+      - resolve
+      - backport
+    # Runs after the CE backport so labels added for backport/all are included.
+    if: always() && needs.resolve.result == 'success' && github.repository == 'hashicorp/consul'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger backport for Enterprise
-        uses: peter-evans/repository-dispatch@ff45666b9427631e3450c54a1bcbee4d9ff4d7c0 # v3.0.0
-        with:
-          token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
-          repository: hashicorp/consul-enterprise
-          event-type: ent-backport
-          client-payload: ${{ toJson(github.event) }}
+        env:
+          GH_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
+          INPUT_LABEL: ${{ inputs.label }}
+        run: |
+          pr=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}")
+          if [[ -z "$INPUT_LABEL" || "$INPUT_LABEL" == "backport/all" ]]; then
+            action=closed
+            label=""
+            if ! jq -e 'any(.labels[]; .name | contains("backport/ent"))' <<< "$pr" > /dev/null; then
+              echo "No backport/ent labels on PR #${PR_NUMBER}; nothing to dispatch"
+              exit 0
+            fi
+          elif [[ "$INPUT_LABEL" == backport/ent/* ]]; then
+            action=labeled
+            label="$INPUT_LABEL"
+          else
+            echo "Label '${INPUT_LABEL}' is not an Enterprise backport label; nothing to dispatch"
+            exit 0
+          fi
+
+          jq --arg action "$action" --arg label "$label" \
+            '{event_type: "ent-backport",
+              client_payload: ({action: $action, number: .number, pull_request: ., repository: .base.repo}
+                + (if $label == "" then {} else {label: {name: $label}} end))}' <<< "$pr" \
+            | gh api -X POST repos/hashicorp/consul-enterprise/dispatches --input -
+          echo "Dispatched ent-backport for PR #${PR_NUMBER} (action=${action}${label:+, label=${label}})"
+
   handle-failure:
     needs:
+      - resolve
       - backport
       - backport-ent
-    if: always() && (needs.backport.result == 'failure' || needs.backport-ent.result == 'failure')
+    if: always() && needs.resolve.outputs.pr_number != '' && (needs.backport.result == 'failure' || needs.backport-ent.result == 'failure')
     runs-on: ubuntu-latest
     steps:
       - name: Comment on PR
+        env:
+          PR_COMMENT_TOKEN: ${{ secrets.PR_COMMENT_TOKEN }}
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          github_message="Backport failed @${{ github.event.sender.login }}. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          curl -s -H "Authorization: token ${{ secrets.PR_COMMENT_TOKEN }}" \
-            -X POST \
-            -d "{ \"body\": \"${github_message}\"}" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues/${{ github.event.pull_request.number }}/comments"
-
+          jq -n --arg body "Backport failed @${ACTOR}. Run: ${RUN_URL}" '{body: $body}' \
+            | curl -s -H "Authorization: token ${PR_COMMENT_TOKEN}" \
+                -X POST \
+                -d @- \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments"

@@ -86,7 +86,7 @@ jobs:
           PR_NUMBER=$(jq -r .number "${RUNNER_TEMP}/pr.json")
           reviewers=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews" \
             | jq -sc '[.[][] | select(.state=="APPROVED") | .user.login] | unique')
-          echo "approved_reviewers=$reviewers" >> $GITHUB_OUTPUT
+          echo "approved_reviewers=$reviewers" >> "$GITHUB_OUTPUT"
           echo "Approved reviewers: $reviewers"
       - name: Trigger Merge
         env:
