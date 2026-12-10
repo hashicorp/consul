@@ -1,0 +1,3 @@
+```release-note:bug
+connect: use structured log keys instead of printf formatting for the unhandled unix domain socket config error in the connect proxy config watcher.
+```
