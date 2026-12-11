@@ -4,7 +4,7 @@
  */
 
 import { module } from 'qunit';
-import { click, fillIn } from '@ember/test-helpers';
+import { click, fillIn, waitFor } from '@ember/test-helpers';
 
 import {
   setupAcceptanceTest,
@@ -16,6 +16,7 @@ import {
   visit,
   submit,
   currentURL,
+  fillInCodeEditor,
   lastNthRequest,
   requestMadeWithNoBody,
 } from 'consul-ui/tests/helpers/acceptance';
@@ -98,6 +99,24 @@ module('Acceptance | dc / kvs / update: KV Update', function (hooks) {
       assertSaved(assert);
     }
   );
+
+  nspaceScenario('Scenario: Update a key value in Code Mode', async function (assert, nspace) {
+    createModels('kv', 1, { Key: 'key', Value: null, Flags: 12 });
+
+    await visitEdit(assert, nspace, 'key');
+    await waitFor('.consul-kv-form__editor .cm-content');
+    await click('.consul-kv-form__editor .cm-content');
+    assert.dom('.consul-kv-form__editor .cm-content').isFocused();
+    await fillInCodeEditor('value', 'updated value');
+    await submit();
+
+    assertPutWithBody(
+      assert,
+      nspaceEndpoint('/v1/kv/key?dc=datacenter&ns=@!namespace&flags=12', nspace),
+      'updated value'
+    );
+    assertSaved(assert);
+  });
 
   nspaceScenario("Scenario: Update to a key change value to ''", async function (assert, nspace) {
     createModels('kv', 1, { Key: 'key', Flags: 12 });
