@@ -1,0 +1,3 @@
+```release-note:bug
+connect: Terminating gateways now share one file-based SDS secret per unique CA (or cert/key) file instead of creating one per linked service. This prevents Envoy from aborting with an inotify assert on gateways with many linked services that share a CA file, where `fs.inotify.max_user_instances` cannot be raised (for example, on Amazon ECS Fargate).
+```
