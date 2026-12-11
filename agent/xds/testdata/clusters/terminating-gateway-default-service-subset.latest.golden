@@ -36,7 +36,7 @@
           "commonTlsContext": {
             "tlsCertificateSdsSecretConfigs": [
               {
-                "name": "api-cert",
+                "name": "tgw-upstream-cert:a02cb17f5f3f0f72",
                 "sdsConfig": {
                   "ads": {},
                   "resourceApiVersion": "V3"
@@ -44,7 +44,7 @@
               }
             ],
             "validationContextSdsSecretConfig": {
-              "name": "api-ca",
+              "name": "tgw-upstream-ca:21f417a17704535a",
               "sdsConfig": {
                 "ads": {},
                 "resourceApiVersion": "V3"
@@ -132,7 +132,7 @@
           "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
           "commonTlsContext": {
             "validationContextSdsSecretConfig": {
-              "name": "web-ca",
+              "name": "tgw-upstream-ca:21f417a17704535a",
               "sdsConfig": {
                 "ads": {},
                 "resourceApiVersion": "V3"
@@ -160,7 +160,7 @@
           "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
           "commonTlsContext": {
             "validationContextSdsSecretConfig": {
-              "name": "web-ca",
+              "name": "tgw-upstream-ca:21f417a17704535a",
               "sdsConfig": {
                 "ads": {},
                 "resourceApiVersion": "V3"
@@ -188,7 +188,7 @@
           "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
           "commonTlsContext": {
             "validationContextSdsSecretConfig": {
-              "name": "web-ca",
+              "name": "tgw-upstream-ca:21f417a17704535a",
               "sdsConfig": {
                 "ads": {},
                 "resourceApiVersion": "V3"

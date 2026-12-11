@@ -64,7 +64,7 @@
                 ]
               },
               "validationContextSdsSecretConfig": {
-                "name": "api-ca",
+                "name": "tgw-upstream-ca:21f417a17704535a",
                 "sdsConfig": {
                   "ads": {},
                   "resourceApiVersion": "V3"
@@ -73,7 +73,7 @@
             },
             "tlsCertificateSdsSecretConfigs": [
               {
-                "name": "api-cert",
+                "name": "tgw-upstream-cert:a02cb17f5f3f0f72",
                 "sdsConfig": {
                   "ads": {},
                   "resourceApiVersion": "V3"
@@ -192,7 +192,7 @@
                 ]
               },
               "validationContextSdsSecretConfig": {
-                "name": "web-ca",
+                "name": "tgw-upstream-ca:21f417a17704535a",
                 "sdsConfig": {
                   "ads": {},
                   "resourceApiVersion": "V3"

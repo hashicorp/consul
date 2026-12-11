@@ -4,8 +4,11 @@
 package xds
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"sort"
 
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_tls_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
@@ -216,36 +219,90 @@ func (s *ResourceGenerator) secretsFromSnapshotTerminatingGateway(cfgSnap *proxy
 		})
 	}
 
-	for _, detail := range cfgSnap.TerminatingGateway.GatewayServices {
-		if detail.CertFile != "" && detail.KeyFile != "" {
-			resources = append(resources, &envoy_tls_v3.Secret{
-				// We use the destination Service Name as the SDS resource "handle"
-				Name: detail.Service.Name + "-cert",
-				Type: &envoy_tls_v3.Secret_TlsCertificate{
-					TlsCertificate: &envoy_tls_v3.TlsCertificate{
-						CertificateChain: &envoy_core_v3.DataSource{
-							Specifier: &envoy_core_v3.DataSource_Filename{Filename: detail.CertFile},
-						},
-						PrivateKey: &envoy_core_v3.DataSource{
-							Specifier: &envoy_core_v3.DataSource_Filename{Filename: detail.KeyFile},
-						},
-					},
-				},
-			})
+	// Upstream TLS material that the operator supplied as files (CAFile,
+	// CertFile/KeyFile on the terminating-gateway config entry). The secrets
+	// are keyed by file path, not by service, so services that share the same
+	// files share one secret. Envoy creates one SDS subscription per secret
+	// name, and each file-backed subscription takes its own inotify instance
+	// (fs.inotify.max_user_instances, 128 by default). Keying by service made a
+	// gateway with many linked services that share one CA bundle hit that
+	// limit and abort on startup.
+	emitted := make(map[string]struct{})
+	emit := func(name string, secret *envoy_tls_v3.Secret) {
+		if _, ok := emitted[name]; ok {
+			return
 		}
-		if detail.CAFile != "" {
-			resources = append(resources, &envoy_tls_v3.Secret{
-				Name: detail.Service.Name + "-ca",
-				Type: &envoy_tls_v3.Secret_ValidationContext{
-					ValidationContext: &envoy_tls_v3.CertificateValidationContext{
-						TrustedCa: &envoy_core_v3.DataSource{
-							Specifier: &envoy_core_v3.DataSource_Filename{Filename: detail.CAFile},
+		emitted[name] = struct{}{}
+		resources = append(resources, secret)
+	}
+	for _, services := range []map[structs.ServiceName]structs.GatewayService{
+		cfgSnap.TerminatingGateway.GatewayServices,
+		cfgSnap.TerminatingGateway.DestinationServices,
+	} {
+		for _, svc := range sortedServiceNames(services) {
+			detail := services[svc]
+			if detail.CertFile != "" && detail.KeyFile != "" {
+				name := terminatingGatewayUpstreamCertSecretName(detail.CertFile, detail.KeyFile)
+				emit(name, &envoy_tls_v3.Secret{
+					Name: name,
+					Type: &envoy_tls_v3.Secret_TlsCertificate{
+						TlsCertificate: &envoy_tls_v3.TlsCertificate{
+							CertificateChain: &envoy_core_v3.DataSource{
+								Specifier: &envoy_core_v3.DataSource_Filename{Filename: detail.CertFile},
+							},
+							PrivateKey: &envoy_core_v3.DataSource{
+								Specifier: &envoy_core_v3.DataSource_Filename{Filename: detail.KeyFile},
+							},
 						},
 					},
-				},
-			})
+				})
+			}
+			if detail.CAFile != "" {
+				name := terminatingGatewayUpstreamCASecretName(detail.CAFile)
+				emit(name, &envoy_tls_v3.Secret{
+					Name: name,
+					Type: &envoy_tls_v3.Secret_ValidationContext{
+						ValidationContext: &envoy_tls_v3.CertificateValidationContext{
+							TrustedCa: &envoy_core_v3.DataSource{
+								Specifier: &envoy_core_v3.DataSource_Filename{Filename: detail.CAFile},
+							},
+						},
+					},
+				})
+			}
 		}
 	}
 
 	return resources
+}
+
+// terminatingGatewayUpstreamCASecretName returns the SDS secret name for an
+// operator-supplied upstream CA file. Services that use the same file get the
+// same name, so Envoy keeps one subscription and one file watcher for it.
+func terminatingGatewayUpstreamCASecretName(caFile string) string {
+	return "tgw-upstream-ca:" + fileSecretHash(caFile)
+}
+
+// terminatingGatewayUpstreamCertSecretName returns the SDS secret name for an
+// operator-supplied upstream client certificate and key pair.
+func terminatingGatewayUpstreamCertSecretName(certFile, keyFile string) string {
+	return "tgw-upstream-cert:" + fileSecretHash(certFile, keyFile)
+}
+
+func fileSecretHash(paths ...string) string {
+	h := sha256.New()
+	for _, p := range paths {
+		h.Write([]byte(p))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+func sortedServiceNames(m map[structs.ServiceName]structs.GatewayService) []structs.ServiceName {
+	out := make([]structs.ServiceName, 0, len(m))
+	for sn := range m {
+		out = append(out, sn)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
+	return out
 }
