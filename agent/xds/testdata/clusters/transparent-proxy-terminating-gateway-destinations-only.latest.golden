@@ -194,7 +194,7 @@
                 ]
               },
               "validationContextSdsSecretConfig": {
-                "name": "external-hostname-with-SNI-ca",
+                "name": "tgw-upstream-ca:b64c471f30ed33d2",
                 "sdsConfig": {
                   "ads": {},
                   "resourceApiVersion": "V3"

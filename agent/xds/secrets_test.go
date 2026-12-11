@@ -4,6 +4,8 @@
 package xds
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -99,7 +101,7 @@ func TestSecretsFromSnapshotTerminatingGateway_ServiceWithCAOnly(t *testing.T) {
 
 	secret, ok := resources[0].(*envoy_tls_v3.Secret)
 	require.True(t, ok)
-	require.Equal(t, "web-ca", secret.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.cert.pem"), secret.Name)
 
 	vc, ok := secret.Type.(*envoy_tls_v3.Secret_ValidationContext)
 	require.True(t, ok)
@@ -126,7 +128,7 @@ func TestSecretsFromSnapshotTerminatingGateway_ServiceWithCertAndKeyOnly(t *test
 
 	secret, ok := resources[0].(*envoy_tls_v3.Secret)
 	require.True(t, ok)
-	require.Equal(t, "api-cert", secret.Name)
+	require.Equal(t, terminatingGatewayUpstreamCertSecretName("api.cert.pem", "api.key.pem"), secret.Name)
 
 	tlsCert, ok := secret.Type.(*envoy_tls_v3.Secret_TlsCertificate)
 	require.True(t, ok)
@@ -159,14 +161,14 @@ func TestSecretsFromSnapshotTerminatingGateway_ServiceWithAllCerts(t *testing.T)
 		secretNames[sec.Name] = sec
 	}
 
-	certSecret, ok := secretNames["api-cert"]
+	certSecret, ok := secretNames[terminatingGatewayUpstreamCertSecretName("api.cert.pem", "api.key.pem")]
 	require.True(t, ok)
 	tlsCert, ok := certSecret.Type.(*envoy_tls_v3.Secret_TlsCertificate)
 	require.True(t, ok)
 	require.Equal(t, "api.cert.pem", tlsCert.TlsCertificate.CertificateChain.GetFilename())
 	require.Equal(t, "api.key.pem", tlsCert.TlsCertificate.PrivateKey.GetFilename())
 
-	caSecret, ok := secretNames["api-ca"]
+	caSecret, ok := secretNames[terminatingGatewayUpstreamCASecretName("ca.cert.pem")]
 	require.True(t, ok)
 	vc, ok := caSecret.Type.(*envoy_tls_v3.Secret_ValidationContext)
 	require.True(t, ok)
@@ -209,9 +211,9 @@ func TestSecretsFromSnapshotTerminatingGateway_MultipleServices(t *testing.T) {
 		sec := r.(*envoy_tls_v3.Secret)
 		names[sec.Name] = struct{}{}
 	}
-	require.Contains(t, names, "web-ca")
-	require.Contains(t, names, "api-cert")
-	require.Contains(t, names, "api-ca")
+	require.Contains(t, names, terminatingGatewayUpstreamCASecretName("web-ca.pem"))
+	require.Contains(t, names, terminatingGatewayUpstreamCertSecretName("api-cert.pem", "api-key.pem"))
+	require.Contains(t, names, terminatingGatewayUpstreamCASecretName("api-ca.pem"))
 }
 
 func TestSecretsFromSnapshotTerminatingGateway_CertFileWithoutKeyFileProducesNoSecret(t *testing.T) {
@@ -252,7 +254,7 @@ func TestSecretsFromSnapshotTerminatingGateway_KeyFileWithoutCertFileProducesNoS
 	require.Empty(t, resources)
 }
 
-func TestSecretsFromSnapshotTerminatingGateway_SecretNamesUsesServiceName(t *testing.T) {
+func TestSecretsFromSnapshotTerminatingGateway_SecretNamesKeyedByFile(t *testing.T) {
 	s := &ResourceGenerator{Logger: hclog.NewNullLogger()}
 
 	svc := structs.NewServiceName("my-special-service", structs.DefaultEnterpriseMetaInDefaultPartition())
@@ -275,11 +277,181 @@ func TestSecretsFromSnapshotTerminatingGateway_SecretNamesUsesServiceName(t *tes
 	for _, r := range resources {
 		names[r.(*envoy_tls_v3.Secret).Name] = struct{}{}
 	}
-	require.Contains(t, names, "my-special-service-cert")
-	require.Contains(t, names, "my-special-service-ca")
+	require.Contains(t, names, terminatingGatewayUpstreamCertSecretName("cert.pem", "key.pem"))
+	require.Contains(t, names, terminatingGatewayUpstreamCASecretName("ca.pem"))
+	for name := range names {
+		require.NotContains(t, name, "my-special-service", "secret names must not be derived from the service name")
+	}
 }
 
-func TestMakeUpstreamTLSContext_SecretNamesMatchServiceName(t *testing.T) {
+// tgwUpstreamSecrets keeps only the terminating-gateway upstream secrets
+// (those named with the "tgw-upstream-" prefix), in the order they were
+// emitted.
+func tgwUpstreamSecrets(resources []proto.Message) []*envoy_tls_v3.Secret {
+	var out []*envoy_tls_v3.Secret
+	for _, res := range resources {
+		secret, ok := res.(*envoy_tls_v3.Secret)
+		if !ok {
+			continue
+		}
+		if strings.HasPrefix(secret.Name, "tgw-upstream-") {
+			out = append(out, secret)
+		}
+	}
+	return out
+}
+
+func TestSecretsFromSnapshotTerminatingGateway_SharedCAFileDedupes(t *testing.T) {
+	s := &ResourceGenerator{Logger: hclog.NewNullLogger()}
+
+	const caFile = "/etc/ssl/certs/ca-bundle.crt"
+	snap := proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
+	services := make(map[structs.ServiceName]structs.GatewayService, 300)
+	for i := 0; i < 300; i++ {
+		svc := structs.NewServiceName(fmt.Sprintf("svc-%03d", i), structs.DefaultEnterpriseMetaInDefaultPartition())
+		services[svc] = structs.GatewayService{Service: svc, CAFile: caFile}
+	}
+	snap.TerminatingGateway.GatewayServices = services
+	snap.TerminatingGateway.DestinationServices = nil
+
+	resources, err := s.secretsFromSnapshot(snap)
+	require.NoError(t, err)
+	secrets := tgwUpstreamSecrets(resources)
+	require.Len(t, secrets, 1, "services sharing one CA file must share one secret")
+
+	require.Equal(t, terminatingGatewayUpstreamCASecretName(caFile), secrets[0].Name)
+	vc, ok := secrets[0].Type.(*envoy_tls_v3.Secret_ValidationContext)
+	require.True(t, ok)
+	require.Equal(t, caFile, vc.ValidationContext.TrustedCa.GetFilename())
+}
+
+func TestSecretsFromSnapshotTerminatingGateway_DistinctCAFilesNotMerged(t *testing.T) {
+	s := &ResourceGenerator{Logger: hclog.NewNullLogger()}
+
+	webSvc := structs.NewServiceName("web", structs.DefaultEnterpriseMetaInDefaultPartition())
+	apiSvc := structs.NewServiceName("api", structs.DefaultEnterpriseMetaInDefaultPartition())
+	snap := proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
+	snap.TerminatingGateway.GatewayServices = map[structs.ServiceName]structs.GatewayService{
+		webSvc: {Service: webSvc, CAFile: "web-ca.pem"},
+		apiSvc: {Service: apiSvc, CAFile: "api-ca.pem"},
+	}
+	snap.TerminatingGateway.DestinationServices = nil
+
+	resources, err := s.secretsFromSnapshot(snap)
+	require.NoError(t, err)
+	secrets := tgwUpstreamSecrets(resources)
+	require.Len(t, secrets, 2)
+
+	byName := make(map[string]string, len(secrets))
+	for _, sec := range secrets {
+		vc, ok := sec.Type.(*envoy_tls_v3.Secret_ValidationContext)
+		require.True(t, ok)
+		byName[sec.Name] = vc.ValidationContext.TrustedCa.GetFilename()
+	}
+	require.Equal(t, map[string]string{
+		terminatingGatewayUpstreamCASecretName("web-ca.pem"): "web-ca.pem",
+		terminatingGatewayUpstreamCASecretName("api-ca.pem"): "api-ca.pem",
+	}, byName)
+}
+
+func TestSecretsFromSnapshotTerminatingGateway_DestinationServicesGetSecrets(t *testing.T) {
+	s := &ResourceGenerator{Logger: hclog.NewNullLogger()}
+
+	const caFile = "destination-ca.pem"
+	dest := structs.NewServiceName("external", structs.DefaultEnterpriseMetaInDefaultPartition())
+	snap := proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
+	snap.TerminatingGateway.GatewayServices = nil
+	snap.TerminatingGateway.DestinationServices = map[structs.ServiceName]structs.GatewayService{
+		dest: {Service: dest, CAFile: caFile},
+	}
+
+	resources, err := s.secretsFromSnapshot(snap)
+	require.NoError(t, err)
+	secrets := tgwUpstreamSecrets(resources)
+	require.Len(t, secrets, 1)
+
+	require.Equal(t, terminatingGatewayUpstreamCASecretName(caFile), secrets[0].Name)
+	vc, ok := secrets[0].Type.(*envoy_tls_v3.Secret_ValidationContext)
+	require.True(t, ok)
+	require.Equal(t, caFile, vc.ValidationContext.TrustedCa.GetFilename())
+}
+
+func TestSecretsFromSnapshotTerminatingGateway_SameCertDifferentKeyNotMerged(t *testing.T) {
+	s := &ResourceGenerator{Logger: hclog.NewNullLogger()}
+
+	webSvc := structs.NewServiceName("web", structs.DefaultEnterpriseMetaInDefaultPartition())
+	apiSvc := structs.NewServiceName("api", structs.DefaultEnterpriseMetaInDefaultPartition())
+	snap := proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
+	snap.TerminatingGateway.GatewayServices = map[structs.ServiceName]structs.GatewayService{
+		webSvc: {Service: webSvc, CertFile: "shared.cert.pem", KeyFile: "web.key.pem"},
+		apiSvc: {Service: apiSvc, CertFile: "shared.cert.pem", KeyFile: "api.key.pem"},
+	}
+	snap.TerminatingGateway.DestinationServices = nil
+
+	resources, err := s.secretsFromSnapshot(snap)
+	require.NoError(t, err)
+	secrets := tgwUpstreamSecrets(resources)
+	require.Len(t, secrets, 2)
+
+	byName := make(map[string]string, len(secrets))
+	for _, sec := range secrets {
+		tlsCert, ok := sec.Type.(*envoy_tls_v3.Secret_TlsCertificate)
+		require.True(t, ok)
+		require.Equal(t, "shared.cert.pem", tlsCert.TlsCertificate.CertificateChain.GetFilename())
+		byName[sec.Name] = tlsCert.TlsCertificate.PrivateKey.GetFilename()
+	}
+	require.Equal(t, map[string]string{
+		terminatingGatewayUpstreamCertSecretName("shared.cert.pem", "web.key.pem"): "web.key.pem",
+		terminatingGatewayUpstreamCertSecretName("shared.cert.pem", "api.key.pem"): "api.key.pem",
+	}, byName)
+}
+
+func TestSecretsFromSnapshotTerminatingGateway_DeterministicOrder(t *testing.T) {
+	s := &ResourceGenerator{Logger: hclog.NewNullLogger()}
+
+	snap := proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
+	gatewayServices := make(map[structs.ServiceName]structs.GatewayService)
+	for i := 0; i < 8; i++ {
+		svc := structs.NewServiceName(fmt.Sprintf("svc-%d", i), structs.DefaultEnterpriseMetaInDefaultPartition())
+		gatewayServices[svc] = structs.GatewayService{
+			Service:  svc,
+			CAFile:   fmt.Sprintf("ca-%d.pem", i),
+			CertFile: fmt.Sprintf("cert-%d.pem", i),
+			KeyFile:  fmt.Sprintf("key-%d.pem", i),
+		}
+	}
+	destinationServices := make(map[structs.ServiceName]structs.GatewayService)
+	for i := 0; i < 4; i++ {
+		svc := structs.NewServiceName(fmt.Sprintf("dest-%d", i), structs.DefaultEnterpriseMetaInDefaultPartition())
+		destinationServices[svc] = structs.GatewayService{
+			Service: svc,
+			CAFile:  fmt.Sprintf("dest-ca-%d.pem", i),
+		}
+	}
+	snap.TerminatingGateway.GatewayServices = gatewayServices
+	snap.TerminatingGateway.DestinationServices = destinationServices
+
+	secretNames := func() []string {
+		resources, err := s.secretsFromSnapshot(snap)
+		require.NoError(t, err)
+		var names []string
+		for _, sec := range tgwUpstreamSecrets(resources) {
+			names = append(names, sec.Name)
+		}
+		return names
+	}
+
+	first := secretNames()
+	// 8 gateway services x (cert + ca) + 4 destinations x ca.
+	require.Len(t, first, 20)
+	// Map iteration order is randomized per range, so a few extra rounds make
+	// an order dependency far more likely to surface.
+	for i := 0; i < 10; i++ {
+		require.Equal(t, first, secretNames())
+	}
+}
+
+func TestMakeUpstreamTLSContext_SecretNamesKeyedByFile(t *testing.T) {
 	mapping := structs.GatewayService{
 		Service:  structs.NewServiceName("payments", structs.DefaultEnterpriseMetaInDefaultPartition()),
 		CAFile:   "ca.pem",
@@ -291,11 +463,11 @@ func TestMakeUpstreamTLSContext_SecretNamesMatchServiceName(t *testing.T) {
 
 	require.NotNil(t, ctx)
 	require.Len(t, ctx.TlsCertificateSdsSecretConfigs, 1)
-	require.Equal(t, "payments-cert", ctx.TlsCertificateSdsSecretConfigs[0].Name)
+	require.Equal(t, terminatingGatewayUpstreamCertSecretName("cert.pem", "key.pem"), ctx.TlsCertificateSdsSecretConfigs[0].Name)
 
 	vc, ok := ctx.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_ValidationContextSdsSecretConfig)
 	require.True(t, ok)
-	require.Equal(t, "payments-ca", vc.ValidationContextSdsSecretConfig.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.pem"), vc.ValidationContextSdsSecretConfig.Name)
 }
 
 func TestMakeUpstreamTLSContext_UsesSDS(t *testing.T) {
@@ -324,34 +496,18 @@ func TestMakeUpstreamTLSContext_UsesSDS(t *testing.T) {
 	require.Equal(t, envoy_core_v3.ApiVersion_V3, caSDS.ResourceApiVersion)
 }
 
-func TestMakeUpstreamTLSContext_DifferentServiceNames(t *testing.T) {
-	tests := map[string]struct {
-		serviceName  string
-		wantCertName string
-		wantCAName   string
-	}{
-		"simple name": {
-			serviceName:  "db",
-			wantCertName: "db-cert",
-			wantCAName:   "db-ca",
-		},
-		"hyphenated name": {
-			serviceName:  "my-service",
-			wantCertName: "my-service-cert",
-			wantCAName:   "my-service-ca",
-		},
-		"single char": {
-			serviceName:  "a",
-			wantCertName: "a-cert",
-			wantCAName:   "a-ca",
-		},
-	}
+// TestMakeUpstreamTLSContext_DifferentServiceNamesSameFilesShareSecrets
+// asserts that the SDS secret names depend only on the configured files, so
+// services that point at the same files reference the same secrets.
+func TestMakeUpstreamTLSContext_DifferentServiceNamesSameFilesShareSecrets(t *testing.T) {
+	wantCertName := terminatingGatewayUpstreamCertSecretName("cert.pem", "key.pem")
+	wantCAName := terminatingGatewayUpstreamCASecretName("ca.pem")
 
-	for name, tt := range tests {
-		tt := tt
-		t.Run(name, func(t *testing.T) {
+	for _, serviceName := range []string{"db", "my-service", "a"} {
+		serviceName := serviceName
+		t.Run(serviceName, func(t *testing.T) {
 			mapping := structs.GatewayService{
-				Service:  structs.NewServiceName(tt.serviceName, structs.DefaultEnterpriseMetaInDefaultPartition()),
+				Service:  structs.NewServiceName(serviceName, structs.DefaultEnterpriseMetaInDefaultPartition()),
 				CAFile:   "ca.pem",
 				CertFile: "cert.pem",
 				KeyFile:  "key.pem",
@@ -359,9 +515,9 @@ func TestMakeUpstreamTLSContext_DifferentServiceNames(t *testing.T) {
 
 			ctx := makeUpstreamTLSContext(mapping)
 
-			require.Equal(t, tt.wantCertName, ctx.TlsCertificateSdsSecretConfigs[0].Name)
+			require.Equal(t, wantCertName, ctx.TlsCertificateSdsSecretConfigs[0].Name)
 			vc := ctx.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_ValidationContextSdsSecretConfig)
-			require.Equal(t, tt.wantCAName, vc.ValidationContextSdsSecretConfig.Name)
+			require.Equal(t, wantCAName, vc.ValidationContextSdsSecretConfig.Name)
 		})
 	}
 }

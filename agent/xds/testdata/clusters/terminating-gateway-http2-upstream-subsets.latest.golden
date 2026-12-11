@@ -35,7 +35,7 @@
           "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
           "commonTlsContext": {
             "validationContextSdsSecretConfig": {
-              "name": "web-ca",
+              "name": "tgw-upstream-ca:21f417a17704535a",
               "sdsConfig": {
                 "ads": {},
                 "resourceApiVersion": "V3"
@@ -88,7 +88,7 @@
           "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
           "commonTlsContext": {
             "validationContextSdsSecretConfig": {
-              "name": "web-ca",
+              "name": "tgw-upstream-ca:21f417a17704535a",
               "sdsConfig": {
                 "ads": {},
                 "resourceApiVersion": "V3"
@@ -141,7 +141,7 @@
           "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
           "commonTlsContext": {
             "validationContextSdsSecretConfig": {
-              "name": "web-ca",
+              "name": "tgw-upstream-ca:21f417a17704535a",
               "sdsConfig": {
                 "ads": {},
                 "resourceApiVersion": "V3"

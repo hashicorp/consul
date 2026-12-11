@@ -709,7 +709,7 @@ func TestInjectGatewayServiceAddons_TerminatingGateway_WithCAFileAndSNI_UsesComb
 
 	combined, ok := upstreamTLS.CommonTlsContext.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_CombinedValidationContext)
 	require.True(t, ok, "expected CombinedValidationContext, got %T", upstreamTLS.CommonTlsContext.ValidationContextType)
-	require.Equal(t, "web-ca", combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.pem"), combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
 	require.NotEmpty(t, combined.CombinedValidationContext.DefaultValidationContext.MatchTypedSubjectAltNames)
 }
 
@@ -734,7 +734,7 @@ func TestInjectGatewayServiceAddons_TerminatingGateway_SNIWithSDSContextUsesComb
 
 	combined, ok := upstreamTLS.CommonTlsContext.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_CombinedValidationContext)
 	require.True(t, ok, "expected CombinedValidationContext, got %T", upstreamTLS.CommonTlsContext.ValidationContextType)
-	require.Equal(t, "api-ca", combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.pem"), combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
 	require.NotEmpty(t, combined.CombinedValidationContext.DefaultValidationContext.MatchTypedSubjectAltNames)
 }
 
@@ -757,7 +757,7 @@ func TestInjectGatewayServiceAddons_TerminatingGateway_NoSNINoSANMatchers(t *tes
 
 	sdsCfg, ok := upstreamTLS.CommonTlsContext.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_ValidationContextSdsSecretConfig)
 	require.True(t, ok)
-	require.Equal(t, "db-ca", sdsCfg.ValidationContextSdsSecretConfig.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.pem"), sdsCfg.ValidationContextSdsSecretConfig.Name)
 }
 
 func TestInjectGatewayServiceAddons_TerminatingGateway_TLSContextUsesSDS(t *testing.T) {
@@ -778,7 +778,7 @@ func TestInjectGatewayServiceAddons_TerminatingGateway_TLSContextUsesSDS(t *test
 
 	require.Len(t, upstreamTLS.CommonTlsContext.TlsCertificateSdsSecretConfigs, 1)
 	certSDS := upstreamTLS.CommonTlsContext.TlsCertificateSdsSecretConfigs[0]
-	require.Equal(t, "payments-cert", certSDS.Name)
+	require.Equal(t, terminatingGatewayUpstreamCertSecretName("cert.pem", "key.pem"), certSDS.Name)
 	_, usesADS := certSDS.SdsConfig.ConfigSourceSpecifier.(*envoy_core_v3.ConfigSource_Ads)
 	require.True(t, usesADS)
 	require.Equal(t, envoy_core_v3.ApiVersion_V3, certSDS.SdsConfig.ResourceApiVersion)
@@ -880,7 +880,7 @@ func TestInjectGatewayDestinationAddons_TerminatingGateway_WithCAFileAndSNI_Uses
 
 	combined, ok := upstreamTLS.CommonTlsContext.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_CombinedValidationContext)
 	require.True(t, ok, "expected CombinedValidationContext, got %T", upstreamTLS.CommonTlsContext.ValidationContextType)
-	require.Equal(t, "db-ca", combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.pem"), combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
 	require.NotEmpty(t, combined.CombinedValidationContext.DefaultValidationContext.MatchTypedSubjectAltNames)
 }
 
@@ -905,7 +905,7 @@ func TestInjectGatewayDestinationAddons_TerminatingGateway_SNIWithSDSContextUses
 
 	combined, ok := upstreamTLS.CommonTlsContext.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_CombinedValidationContext)
 	require.True(t, ok, "expected CombinedValidationContext, got %T", upstreamTLS.CommonTlsContext.ValidationContextType)
-	require.Equal(t, "cache-ca", combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.pem"), combined.CombinedValidationContext.ValidationContextSdsSecretConfig.Name)
 	require.NotEmpty(t, combined.CombinedValidationContext.DefaultValidationContext.MatchTypedSubjectAltNames)
 }
 
@@ -927,14 +927,14 @@ func TestInjectGatewayDestinationAddons_TerminatingGateway_TLSContextUsesSDS(t *
 
 	require.Len(t, upstreamTLS.CommonTlsContext.TlsCertificateSdsSecretConfigs, 1)
 	certSDS := upstreamTLS.CommonTlsContext.TlsCertificateSdsSecretConfigs[0]
-	require.Equal(t, "cache-cert", certSDS.Name)
+	require.Equal(t, terminatingGatewayUpstreamCertSecretName("cert.pem", "key.pem"), certSDS.Name)
 	_, usesADS := certSDS.SdsConfig.ConfigSourceSpecifier.(*envoy_core_v3.ConfigSource_Ads)
 	require.True(t, usesADS)
 	require.Equal(t, envoy_core_v3.ApiVersion_V3, certSDS.SdsConfig.ResourceApiVersion)
 
 	sdsCACfg, ok := upstreamTLS.CommonTlsContext.ValidationContextType.(*envoy_tls_v3.CommonTlsContext_ValidationContextSdsSecretConfig)
 	require.True(t, ok)
-	require.Equal(t, "cache-ca", sdsCACfg.ValidationContextSdsSecretConfig.Name)
+	require.Equal(t, terminatingGatewayUpstreamCASecretName("ca.pem"), sdsCACfg.ValidationContextSdsSecretConfig.Name)
 	_, caUsesADS := sdsCACfg.ValidationContextSdsSecretConfig.SdsConfig.ConfigSourceSpecifier.(*envoy_core_v3.ConfigSource_Ads)
 	require.True(t, caUsesADS)
 }

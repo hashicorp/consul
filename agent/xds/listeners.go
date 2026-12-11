@@ -3247,7 +3247,7 @@ func makeUpstreamTLSContext(mapping structs.GatewayService) *envoy_tls_v3.Common
 	ctx := &envoy_tls_v3.CommonTlsContext{
 		ValidationContextType: &envoy_tls_v3.CommonTlsContext_ValidationContextSdsSecretConfig{
 			ValidationContextSdsSecretConfig: &envoy_tls_v3.SdsSecretConfig{
-				Name: mapping.Service.Name + "-ca",
+				Name: terminatingGatewayUpstreamCASecretName(mapping.CAFile),
 				SdsConfig: &envoy_core_v3.ConfigSource{
 					ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
 						Ads: &envoy_core_v3.AggregatedConfigSource{},
@@ -3265,7 +3265,7 @@ func makeUpstreamTLSContext(mapping structs.GatewayService) *envoy_tls_v3.Common
 	if mapping.CertFile != "" && mapping.KeyFile != "" {
 		ctx.TlsCertificateSdsSecretConfigs = []*envoy_tls_v3.SdsSecretConfig{
 			{
-				Name: mapping.Service.Name + "-cert",
+				Name: terminatingGatewayUpstreamCertSecretName(mapping.CertFile, mapping.KeyFile),
 				SdsConfig: &envoy_core_v3.ConfigSource{
 					ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
 						Ads: &envoy_core_v3.AggregatedConfigSource{},
