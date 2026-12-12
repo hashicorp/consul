@@ -227,6 +227,10 @@ func nodePreApply(nodeName, nodeID string) error {
 	if nodeName == "" {
 		return fmt.Errorf("Must provide node")
 	}
+	// The state store's index keys use NUL as a field terminator.
+	if strings.ContainsRune(nodeName, 0) {
+		return fmt.Errorf("Node name must not contain a NUL byte")
+	}
 	if nodeID != "" {
 		if _, err := uuid.ParseUUID(nodeID); err != nil {
 			return fmt.Errorf("Bad node ID: %v", err)
