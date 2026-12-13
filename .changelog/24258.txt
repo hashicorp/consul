@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Limit inline Key/Value folder expansion to one page of children and link to the full folder when more entries are available.
+```
