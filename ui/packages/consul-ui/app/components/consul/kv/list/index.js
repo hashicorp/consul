@@ -57,23 +57,26 @@ export default class ConsulKvList extends Component {
     return (this.args.items || []).slice(start, start + this.pageSize);
   }
 
-  // This page's entries plus the loaded children of any expanded folder,
+  // This page's entries plus one page of children per expanded folder,
   // flattened with their tree metadata.
   get rows() {
     const build = (nodes, depth) => {
       const out = [];
       (nodes || []).forEach((node) => {
         const expanded = node.isFolder && this.expandedKeys.has(node.Key);
+        const children = expanded ? this.childrenByKey[node.Key] || [] : [];
         out.push({
           node,
           depth,
           isFolder: node.isFolder,
           expanded,
+          hasMoreChildren: children.length > this.pageSize,
           name: this.displayName(node.Key),
           indentStyle: htmlSafe(`padding-inline-start:${depth * INDENT_STEP}px`),
         });
         if (expanded) {
-          out.push(...build(this.sortChildren(this.childrenByKey[node.Key]), depth + 1));
+          const preview = this.sortChildren(children).slice(0, this.pageSize);
+          out.push(...build(preview, depth + 1));
         }
       });
       return out;
