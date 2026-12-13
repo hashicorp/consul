@@ -33,6 +33,18 @@
               data-test-name
               {{on "click" (fn this.toggle row.node)}}
             >{{row.name}}</button>
+            {{#if row.hasMoreChildren}}
+              <Hds::Link::Standalone
+                @text="View full folder"
+                @href={{href-to 'dc.kv.folder' row.node.Key}}
+                @isHrefExternal={{false}}
+                @size="small"
+                @icon="arrow-right"
+                @iconPosition="trailing"
+                aria-label="View full folder {{row.name}}"
+                data-test-kv-view-folder
+              />
+            {{/if}}
           {{else}}
             <span class="consul-kv-list__toggle-spacer" aria-hidden="true"></span>
             <Hds::Icon class="consul-kv-list__icon" @name="key" @size="16" @isInline={{true}} />
