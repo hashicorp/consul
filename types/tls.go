@@ -255,6 +255,12 @@ const (
 	CurveP256           TLSECDHCurve = "P-256"
 	CurveP384           TLSECDHCurve = "P-384"
 	CurveP521           TLSECDHCurve = "P-521"
+
+	// CurveSecP256r1MLKEM768 and CurveSecP384r1MLKEM1024 are the hybrid post-quantum
+	// key exchanges that combine a NIST curve with ML-KEM. They are TLS 1.3 only and
+	// accepted for Consul agent TLS only, not for Envoy.
+	CurveSecP256r1MLKEM768  TLSECDHCurve = "SecP256r1MLKEM768"
+	CurveSecP384r1MLKEM1024 TLSECDHCurve = "SecP384r1MLKEM1024"
 )
 
 var (
@@ -274,6 +280,9 @@ var (
 		CurveP256:           {},
 		CurveP384:           {},
 		CurveP521:           {},
+		// TLS 1.3 only; Go skips them when TLS 1.2 is negotiated.
+		CurveSecP256r1MLKEM768:  {},
+		CurveSecP384r1MLKEM1024: {},
 	}
 
 	envoyECDHCurves = map[string]struct{}{

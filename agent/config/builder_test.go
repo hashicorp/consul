@@ -814,6 +814,8 @@ func TestBuilder_tlsECDHCurves(t *testing.T) {
 		"P-256",
 		"P-384",
 		"P-521",
+		"SecP256r1MLKEM768",
+		"SecP384r1MLKEM1024",
 	}, ",")
 	got := b.tlsECDHCurves("tls.defaults.tls_ecdh_curves", &validCurves, types.TLSv1_2)
 	require.NoError(t, b.err)
@@ -823,12 +825,14 @@ func TestBuilder_tlsECDHCurves(t *testing.T) {
 		types.CurveP256,
 		types.CurveP384,
 		types.CurveP521,
+		types.CurveSecP256r1MLKEM768,
+		types.CurveSecP384r1MLKEM1024,
 	}, got)
 
 	// Valid with TLS 1.3
 	got13 := b.tlsECDHCurves("tls.defaults.tls_ecdh_curves", &validCurves, types.TLSv1_3)
 	require.NoError(t, b.err)
-	require.Len(t, got13, 5)
+	require.Len(t, got13, 7)
 
 	// Invalid curve name
 	invalidCurves := "curveX,X25519"

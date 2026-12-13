@@ -106,6 +106,55 @@ func TestConfigurator_IncomingConfig_Common(t *testing.T) {
 				require.Equal(t, []tls.CurveID{tls.X25519MLKEM768, tls.X25519}, tlsConf.CurvePreferences)
 			})
 
+			t.Run("ECDHCurves with NIST-curve post-quantum hybrids", func(t *testing.T) {
+				for _, tt := range []struct {
+					curve types.TLSECDHCurve
+					want  tls.CurveID
+				}{
+					{types.CurveSecP256r1MLKEM768, tls.SecP256r1MLKEM768},
+					{types.CurveSecP384r1MLKEM1024, tls.SecP384r1MLKEM1024},
+				} {
+					t.Run(string(tt.curve), func(t *testing.T) {
+						cfg := ProtocolConfig{
+							ECDHCurves: []types.TLSECDHCurve{tt.curve, types.CurveP256},
+							CertFile:   "../test/hostname/Alice.crt",
+							KeyFile:    "../test/hostname/Alice.key",
+						}
+						c := makeConfigurator(t, tc.setupFn(cfg))
+
+						tlsConf := tc.configFn(c)
+						require.Equal(t, []tls.CurveID{tt.want, tls.CurveP256}, tlsConf.CurvePreferences)
+
+						client, errc, _ := startTLSServer(tlsConf)
+						if client == nil {
+							t.Fatalf("startTLSServer err: %v", <-errc)
+						}
+
+						// The client also offers Go's default groups; the hybrid is the
+						// only post-quantum group both sides share and must be negotiated.
+						tlsClient := tls.Client(client, &tls.Config{
+							InsecureSkipVerify: true,
+							MinVersion:         tls.VersionTLS13,
+							CurvePreferences:   []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tt.want, tls.CurveP256},
+						})
+						require.NoError(t, tlsClient.Handshake())
+						require.Equal(t, tt.want, tlsClient.ConnectionState().CurveID)
+
+						// The hybrids are TLS 1.3 only, so a TLS 1.2 peer falls back to P-256.
+						client12, errc12, _ := startTLSServer(tlsConf)
+						if client12 == nil {
+							t.Fatalf("startTLSServer err: %v", <-errc12)
+						}
+						tlsClient12 := tls.Client(client12, &tls.Config{
+							InsecureSkipVerify: true,
+							MaxVersion:         tls.VersionTLS12,
+						})
+						require.NoError(t, tlsClient12.Handshake())
+						require.Equal(t, tls.CurveP256, tlsClient12.ConnectionState().CurveID)
+					})
+				}
+			})
+
 			t.Run("manually configured certificate is preferred over AutoTLS", func(t *testing.T) {
 				// Manually configure Alice's certifcate.
 				cfg := ProtocolConfig{

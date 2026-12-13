@@ -56,12 +56,16 @@ func TestTLSECDHCurves_Validation(t *testing.T) {
 	// Valid curves for Consul Agent and Envoy
 	require.NoError(t, ValidateConsulAgentECDHCurves([]TLSECDHCurve{CurveX25519MLKEM768, CurveX25519}))
 	require.NoError(t, ValidateConsulAgentECDHCurves([]TLSECDHCurve{CurveP256, CurveP384, CurveP521}))
+	require.NoError(t, ValidateConsulAgentECDHCurves([]TLSECDHCurve{"SecP256r1MLKEM768", "SecP384r1MLKEM1024"}))
 	require.NoError(t, ValidateEnvoyECDHCurves([]string{"X25519MLKEM768", "X25519"}))
 	require.NoError(t, ValidateEnvoyECDHCurves([]string{"P-256", "P-384", "P-521"}))
 
 	// Invalid curve
 	require.ErrorContains(t, ValidateConsulAgentECDHCurves([]TLSECDHCurve{"secp256k1"}), "no matching Consul Agent TLS curve found for secp256k1")
 	require.ErrorContains(t, ValidateEnvoyECDHCurves([]string{"secp256k1"}), `unsupported ecdh_curve "secp256k1"`)
+
+	// The NIST-curve hybrids are agent-only; Envoy is not given them.
+	require.ErrorContains(t, ValidateEnvoyECDHCurves([]string{"SecP384r1MLKEM1024"}), `unsupported ecdh_curve "SecP384r1MLKEM1024"`)
 
 	// Compatibility validation
 	require.NoError(t, ValidateTLSVersionECDHCurvesCompat(TLSVersionUnspecified))

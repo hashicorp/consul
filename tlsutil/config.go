@@ -1203,11 +1203,13 @@ func CipherString(ciphers []types.TLSCipherSuite) (string, error) {
 }
 
 var goTLSCurves = map[types.TLSECDHCurve]tls.CurveID{
-	types.CurveX25519MLKEM768: tls.X25519MLKEM768,
-	types.CurveX25519:         tls.X25519,
-	types.CurveP256:           tls.CurveP256,
-	types.CurveP384:           tls.CurveP384,
-	types.CurveP521:           tls.CurveP521,
+	types.CurveX25519MLKEM768:     tls.X25519MLKEM768,
+	types.CurveX25519:             tls.X25519,
+	types.CurveP256:               tls.CurveP256,
+	types.CurveP384:               tls.CurveP384,
+	types.CurveP521:               tls.CurveP521,
+	types.CurveSecP256r1MLKEM768:  tls.SecP256r1MLKEM768,
+	types.CurveSecP384r1MLKEM1024: tls.SecP384r1MLKEM1024,
 }
 
 func curveLookup(curves []types.TLSECDHCurve) ([]tls.CurveID, error) {
