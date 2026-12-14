@@ -178,17 +178,23 @@ func listDiscoveryChainNamesTxn(
 
 		for v := iter.Next(); v != nil; v = iter.Next() {
 			entry := v.(structs.ConfigEntry)
+			if override, ok := overrides[configentry.NewKindNameForEntry(entry)]; ok && override == nil {
+				// This entry is pending deletion.
+				continue
+			}
 			sn := structs.NewServiceName(entry.GetName(), entry.GetEnterpriseMeta())
 			seen[sn] = struct{}{}
 		}
 
+		// Only apply overrides that would have been returned by the query
+		// above, otherwise a pending entry from another kind, namespace, or
+		// partition would be reported as a discovery chain in entMeta.
 		for kn, entry := range overrides {
-			sn := structs.NewServiceName(kn.Name, &kn.EnterpriseMeta)
-			if entry != nil {
-				seen[sn] = struct{}{}
-			} else {
-				delete(seen, sn)
+			if entry == nil || kn.Kind != kind || !entMeta.Matches(&kn.EnterpriseMeta) {
+				continue
 			}
+			sn := structs.NewServiceName(kn.Name, &kn.EnterpriseMeta)
+			seen[sn] = struct{}{}
 		}
 	}
 
