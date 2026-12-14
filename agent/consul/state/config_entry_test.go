@@ -3937,3 +3937,81 @@ func TestStore_ConfigEntriesByKindAllPartitions(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, entries)
 }
+
+func TestStore_listDiscoveryChainNamesTxn_Overrides(t *testing.T) {
+	netutil.GetAgentBindAddrFunc = netutil.GetMockGetAgentBindAddrFunc("0.0.0.0")
+	s := testConfigStateStore(t)
+	entMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
+
+	for i, entry := range []structs.ConfigEntry{
+		&structs.ProxyConfigEntry{
+			Kind:   structs.ProxyDefaults,
+			Name:   structs.ProxyConfigGlobal,
+			Config: map[string]interface{}{"protocol": "http"},
+		},
+		&structs.ServiceRouterConfigEntry{Kind: structs.ServiceRouter, Name: "routed"},
+		&structs.ServiceResolverConfigEntry{Kind: structs.ServiceResolver, Name: "routed"},
+		&structs.ServiceResolverConfigEntry{Kind: structs.ServiceResolver, Name: "resolved"},
+		&structs.ServiceConfigEntry{Kind: structs.ServiceDefaults, Name: "resolved"},
+	} {
+		require.NoError(t, entry.Normalize())
+		require.NoError(t, s.EnsureConfigEntry(uint64(i+1), entry))
+	}
+
+	kn := func(kind, name string) configentry.KindName {
+		return configentry.NewKindName(kind, name, &entMeta)
+	}
+	sn := func(name string) structs.ServiceName {
+		return structs.NewServiceName(name, &entMeta)
+	}
+
+	cases := map[string]struct {
+		overrides map[configentry.KindName]structs.ConfigEntry
+		expect    []structs.ServiceName
+	}{
+		"no overrides": {
+			expect: []structs.ServiceName{sn("resolved"), sn("routed")},
+		},
+		"pending discovery chain entry is included": {
+			overrides: map[configentry.KindName]structs.ConfigEntry{
+				kn(structs.ServiceResolver, "new"): &structs.ServiceResolverConfigEntry{Kind: structs.ServiceResolver, Name: "new"},
+			},
+			expect: []structs.ServiceName{sn("new"), sn("resolved"), sn("routed")},
+		},
+		"pending non discovery chain entry is ignored": {
+			overrides: map[configentry.KindName]structs.ConfigEntry{
+				kn(structs.ServiceDefaults, "web"): &structs.ServiceConfigEntry{Kind: structs.ServiceDefaults, Name: "web"},
+			},
+			expect: []structs.ServiceName{sn("resolved"), sn("routed")},
+		},
+		"pending deletion of the only chain entry removes the chain": {
+			overrides: map[configentry.KindName]structs.ConfigEntry{
+				kn(structs.ServiceResolver, "resolved"): nil,
+			},
+			expect: []structs.ServiceName{sn("routed")},
+		},
+		"pending deletion of one of several chain entries keeps the chain": {
+			overrides: map[configentry.KindName]structs.ConfigEntry{
+				kn(structs.ServiceResolver, "routed"): nil,
+			},
+			expect: []structs.ServiceName{sn("resolved"), sn("routed")},
+		},
+		"pending deletion of a non discovery chain entry keeps the chain": {
+			overrides: map[configentry.KindName]structs.ConfigEntry{
+				kn(structs.ServiceDefaults, "resolved"): nil,
+			},
+			expect: []structs.ServiceName{sn("resolved"), sn("routed")},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			tx := s.db.ReadTxn()
+			defer tx.Abort()
+
+			_, got, err := listDiscoveryChainNamesTxn(tx, nil, tc.overrides, entMeta)
+			require.NoError(t, err)
+			require.Equal(t, tc.expect, got)
+		})
+	}
+}
