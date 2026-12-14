@@ -1,0 +1,3 @@
+```release-note:bug
+config-entry: Fix `service-resolver` writes being rejected with `peer exported service ... contains cross-peer resolver redirect` (and similar cross-partition, cross-datacenter or TCP target errors) when an `exported-services` entry exports `*` from a different namespace to a peer. Only services that are actually exported to a peer are now validated.
+```
