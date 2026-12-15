@@ -249,6 +249,11 @@ func validateServiceAddressWithPortCheck(addr string, allowPort bool) error {
 
 	// Check for port presence if not allowed
 	if !allowPort {
+		// If the address contains a scheme, we allow it as it is a URI, not a host:port pair
+		if strings.Contains(addr, "://") {
+			return nil
+		}
+
 		if _, port, err := net.SplitHostPort(addr); err == nil && port != "" {
 			return fmt.Errorf("address should not contain port")
 		}
