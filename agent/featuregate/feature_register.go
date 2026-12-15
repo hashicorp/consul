@@ -43,3 +43,19 @@ var LocalizedDNS = registerFeature(Definition{
 	Description: "Add inline virtual DNS and egress recursor DNS listeners to connect-proxy sidecars",
 	Owner:       "proxycfg",
 })
+
+// PeeringSubsetFailover gates subset-aware routing across cluster peering: an
+// exporter advertises named service-resolver subsets to its peers, and a
+// consumer can fail over or redirect to one of them. While the gate is
+// disabled, config entries that use the new fields are rejected and peering
+// behaves as before.
+//
+// TODO(release-owner): Confirm MinVersion is the first production release that
+// ships the complete feature (config, compilation, xDS and gateway support).
+// MinVersion must equal an already-published release tag, not a dev build.
+var PeeringSubsetFailover = registerFeature(Definition{
+	Name:        "peering-subset-failover",
+	MinVersion:  version.Must(version.NewVersion("3.0.0")),
+	Description: "Advertise service subsets to peers and let peered consumers fail over or redirect to a named subset",
+	Owner:       "peering",
+})

@@ -8,12 +8,12 @@ import (
 	"reflect"
 	"time"
 
-	metrics "github.com/hashicorp/go-metrics"
 	hashstructure_v2 "github.com/mitchellh/hashstructure/v2"
 
 	"github.com/hashicorp/go-bexpr"
 	"github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
+	metrics "github.com/hashicorp/go-metrics"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
@@ -96,6 +96,9 @@ func (c *ConfigEntry) Apply(args *structs.ConfigEntryRequest, reply *bool) error
 		return fmt.Errorf("error reading current config entry value: %w", err)
 	}
 	if err := c.checkMeshPQCCompatibility(args.Entry, currentEntry); err != nil {
+		return err
+	}
+	if err := c.checkPeeringSubsetGate(args.Entry); err != nil {
 		return err
 	}
 

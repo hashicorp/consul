@@ -142,6 +142,15 @@ type WarningConfigEntry interface {
 	ConfigEntry
 }
 
+// PeeringSubsetConfigEntry is an optional interface implemented by a
+// ConfigEntry that has fields which require the peering-subset-failover
+// feature gate. UsesPeeringSubsets reports whether the entry sets any of them.
+type PeeringSubsetConfigEntry interface {
+	UsesPeeringSubsets() bool
+
+	ConfigEntry
+}
+
 type MutualTLSMode string
 
 const (

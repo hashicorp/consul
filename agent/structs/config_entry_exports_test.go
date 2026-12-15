@@ -4,7 +4,10 @@
 package structs
 
 import (
+	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestExportedServicesConfigEntry(t *testing.T) {
@@ -91,7 +94,147 @@ func TestExportedServicesConfigEntry(t *testing.T) {
 			},
 			validateErr: `Services[0].Consumers[0]: must define at most one of Peer, Partition, or SamenessGroup`,
 		},
+		"validate: named subsets": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "web",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   subsets("v1", "v2"),
+					},
+				},
+			},
+		},
+		"validate: wildcard subset": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "web",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   subsets("*"),
+					},
+				},
+			},
+		},
+		"validate: wildcard subset must be the only entry": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "web",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   subsets("v1", "*"),
+					},
+				},
+			},
+			validateErr: `Services[0]: Subsets[1]: "*" must be the only entry`,
+		},
+		"validate: invalid subset name": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "web",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   subsets("Not_Valid"),
+					},
+				},
+			},
+			validateErr: `Services[0]: Subsets[0]: "Not_Valid" is invalid`,
+		},
+		"validate: subsets not allowed on wildcard service": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "*",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   subsets("v1"),
+					},
+				},
+			},
+			validateErr: `Services[0]: Subsets cannot be set on a wildcard service`,
+		},
+		"validate: empty subset name": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "web",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   subsets(""),
+					},
+				},
+			},
+			validateErr: `Services[0]: Subsets[0]: Name cannot be empty`,
+		},
+		"validate: duplicate subset name": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "web",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   subsets("v1", "v1"),
+					},
+				},
+			},
+			validateErr: `Services[0]: Subsets[1]: "v1" is listed more than once`,
+		},
+		"validate: too many subsets": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name:      "web",
+						Consumers: []ServiceConsumer{{Peer: "bar"}},
+						Subsets:   manySubsets(maxExportedSubsets + 1),
+					},
+				},
+			},
+			validateErr: `Services[0]: Subsets must contain at most 64 entries`,
+		},
 	}
 
 	testConfigEntryNormalizeAndValidate(t, cases)
+}
+
+func subsets(names ...string) []ExportedServiceSubset {
+	out := make([]ExportedServiceSubset, len(names))
+	for i, n := range names {
+		out[i] = ExportedServiceSubset{Name: n}
+	}
+	return out
+}
+
+func manySubsets(n int) []ExportedServiceSubset {
+	names := make([]string, n)
+	for i := range names {
+		names[i] = fmt.Sprintf("v%d", i)
+	}
+	return subsets(names...)
+}
+
+func TestExportedServicesConfigEntry_UsesPeeringSubsets(t *testing.T) {
+	require.False(t, (&ExportedServicesConfigEntry{}).UsesPeeringSubsets())
+	require.False(t, (&ExportedServicesConfigEntry{
+		Services: []ExportedService{{Name: "web"}},
+	}).UsesPeeringSubsets())
+	require.True(t, (&ExportedServicesConfigEntry{
+		Services: []ExportedService{{Name: "api"}, {Name: "web", Subsets: subsets("v1")}},
+	}).UsesPeeringSubsets())
+}
+
+func TestExportedServicesConfigEntry_DeepCopySubsets(t *testing.T) {
+	orig := &ExportedServicesConfigEntry{
+		Name: "default",
+		Services: []ExportedService{
+			{Name: "web", Subsets: subsets("v1")},
+		},
+	}
+	cp := orig.DeepCopy()
+	cp.Services[0].Subsets[0].Name = "changed"
+	require.Equal(t, "v1", orig.Services[0].Subsets[0].Name)
 }

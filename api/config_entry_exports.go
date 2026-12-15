@@ -46,6 +46,19 @@ type ExportedService struct {
 
 	// Consumers is a list of downstream consumers of the service to be exported.
 	Consumers []ServiceConsumer `json:",omitempty"`
+
+	// Subsets lists the service-resolver subsets of the exported service to
+	// make routable by peer consumers. A subset named "*" exports every
+	// subset defined by the service-resolver. Requires the
+	// peering-subset-failover feature gate.
+	Subsets []ExportedServiceSubset `json:",omitempty"`
+}
+
+// ExportedServiceSubset names a service-resolver subset to make routable by
+// peer consumers.
+type ExportedServiceSubset struct {
+	// Name is the subset name, or "*" for every subset the resolver defines.
+	Name string `json:",omitempty"`
 }
 
 // ServiceConsumer represents a downstream consumer of the service to be exported.

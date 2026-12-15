@@ -9484,6 +9484,7 @@ type ExportedServicesService struct {
 	Name          string                      `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
 	Namespace     string                      `protobuf:"bytes,2,opt,name=Namespace,proto3" json:"Namespace,omitempty"`
 	Consumers     []*ExportedServicesConsumer `protobuf:"bytes,3,rep,name=Consumers,proto3" json:"Consumers,omitempty"`
+	Subsets       []*ExportedServicesSubset   `protobuf:"bytes,4,rep,name=Subsets,proto3" json:"Subsets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9539,6 +9540,62 @@ func (x *ExportedServicesService) GetConsumers() []*ExportedServicesConsumer {
 	return nil
 }
 
+func (x *ExportedServicesService) GetSubsets() []*ExportedServicesSubset {
+	if x != nil {
+		return x.Subsets
+	}
+	return nil
+}
+
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.ExportedServiceSubset
+// output=config_entry.gen.go
+// name=Structs
+type ExportedServicesSubset struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExportedServicesSubset) Reset() {
+	*x = ExportedServicesSubset{}
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[119]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportedServicesSubset) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportedServicesSubset) ProtoMessage() {}
+
+func (x *ExportedServicesSubset) ProtoReflect() protoreflect.Message {
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[119]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExportedServicesSubset.ProtoReflect.Descriptor instead.
+func (*ExportedServicesSubset) Descriptor() ([]byte, []int) {
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{119}
+}
+
+func (x *ExportedServicesSubset) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 // mog annotation:
 //
 // target=github.com/hashicorp/consul/agent/structs.ServiceConsumer
@@ -9555,7 +9612,7 @@ type ExportedServicesConsumer struct {
 
 func (x *ExportedServicesConsumer) Reset() {
 	*x = ExportedServicesConsumer{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[119]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9567,7 +9624,7 @@ func (x *ExportedServicesConsumer) String() string {
 func (*ExportedServicesConsumer) ProtoMessage() {}
 
 func (x *ExportedServicesConsumer) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[119]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9580,7 +9637,7 @@ func (x *ExportedServicesConsumer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportedServicesConsumer.ProtoReflect.Descriptor instead.
 func (*ExportedServicesConsumer) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{119}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *ExportedServicesConsumer) GetPartition() string {
@@ -9627,7 +9684,7 @@ type InferenceGateway struct {
 
 func (x *InferenceGateway) Reset() {
 	*x = InferenceGateway{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[120]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9639,7 +9696,7 @@ func (x *InferenceGateway) String() string {
 func (*InferenceGateway) ProtoMessage() {}
 
 func (x *InferenceGateway) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[120]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9652,7 +9709,7 @@ func (x *InferenceGateway) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGateway.ProtoReflect.Descriptor instead.
 func (*InferenceGateway) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{120}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *InferenceGateway) GetProcessor() *InferenceGatewayProcessor {
@@ -9725,7 +9782,7 @@ type InferenceGatewayPII struct {
 
 func (x *InferenceGatewayPII) Reset() {
 	*x = InferenceGatewayPII{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[121]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9737,7 +9794,7 @@ func (x *InferenceGatewayPII) String() string {
 func (*InferenceGatewayPII) ProtoMessage() {}
 
 func (x *InferenceGatewayPII) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[121]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9750,7 +9807,7 @@ func (x *InferenceGatewayPII) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayPII.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayPII) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{121}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *InferenceGatewayPII) GetScope() InferenceGatewayPIIScope {
@@ -9804,7 +9861,7 @@ type InferenceGatewayPIIMask struct {
 
 func (x *InferenceGatewayPIIMask) Reset() {
 	*x = InferenceGatewayPIIMask{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[122]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9816,7 +9873,7 @@ func (x *InferenceGatewayPIIMask) String() string {
 func (*InferenceGatewayPIIMask) ProtoMessage() {}
 
 func (x *InferenceGatewayPIIMask) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[122]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9829,7 +9886,7 @@ func (x *InferenceGatewayPIIMask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayPIIMask.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayPIIMask) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{122}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *InferenceGatewayPIIMask) GetChar() string {
@@ -9863,7 +9920,7 @@ type InferenceGatewayPIIDetector struct {
 
 func (x *InferenceGatewayPIIDetector) Reset() {
 	*x = InferenceGatewayPIIDetector{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[123]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9875,7 +9932,7 @@ func (x *InferenceGatewayPIIDetector) String() string {
 func (*InferenceGatewayPIIDetector) ProtoMessage() {}
 
 func (x *InferenceGatewayPIIDetector) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[123]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9888,7 +9945,7 @@ func (x *InferenceGatewayPIIDetector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayPIIDetector.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayPIIDetector) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{123}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *InferenceGatewayPIIDetector) GetName() string {
@@ -9927,7 +9984,7 @@ type InferenceGatewayObservability struct {
 
 func (x *InferenceGatewayObservability) Reset() {
 	*x = InferenceGatewayObservability{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[124]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9939,7 +9996,7 @@ func (x *InferenceGatewayObservability) String() string {
 func (*InferenceGatewayObservability) ProtoMessage() {}
 
 func (x *InferenceGatewayObservability) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[124]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9952,7 +10009,7 @@ func (x *InferenceGatewayObservability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayObservability.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayObservability) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{124}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *InferenceGatewayObservability) GetMetrics() *InferenceGatewayMetrics {
@@ -9992,7 +10049,7 @@ type InferenceGatewayMetrics struct {
 
 func (x *InferenceGatewayMetrics) Reset() {
 	*x = InferenceGatewayMetrics{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[125]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10004,7 +10061,7 @@ func (x *InferenceGatewayMetrics) String() string {
 func (*InferenceGatewayMetrics) ProtoMessage() {}
 
 func (x *InferenceGatewayMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[125]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10017,7 +10074,7 @@ func (x *InferenceGatewayMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayMetrics.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayMetrics) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{125}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *InferenceGatewayMetrics) GetEnabled() *wrapperspb.BoolValue {
@@ -10060,7 +10117,7 @@ type InferenceGatewayMetricsPrometheus struct {
 
 func (x *InferenceGatewayMetricsPrometheus) Reset() {
 	*x = InferenceGatewayMetricsPrometheus{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[126]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10072,7 +10129,7 @@ func (x *InferenceGatewayMetricsPrometheus) String() string {
 func (*InferenceGatewayMetricsPrometheus) ProtoMessage() {}
 
 func (x *InferenceGatewayMetricsPrometheus) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[126]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10085,7 +10142,7 @@ func (x *InferenceGatewayMetricsPrometheus) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use InferenceGatewayMetricsPrometheus.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayMetricsPrometheus) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{126}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *InferenceGatewayMetricsPrometheus) GetPort() *wrapperspb.Int32Value {
@@ -10111,7 +10168,7 @@ type InferenceGatewayTracing struct {
 
 func (x *InferenceGatewayTracing) Reset() {
 	*x = InferenceGatewayTracing{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[127]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10123,7 +10180,7 @@ func (x *InferenceGatewayTracing) String() string {
 func (*InferenceGatewayTracing) ProtoMessage() {}
 
 func (x *InferenceGatewayTracing) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[127]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10136,7 +10193,7 @@ func (x *InferenceGatewayTracing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayTracing.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayTracing) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{127}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *InferenceGatewayTracing) GetEnabled() bool {
@@ -10175,7 +10232,7 @@ type InferenceGatewayOTLPExport struct {
 
 func (x *InferenceGatewayOTLPExport) Reset() {
 	*x = InferenceGatewayOTLPExport{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[128]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10187,7 +10244,7 @@ func (x *InferenceGatewayOTLPExport) String() string {
 func (*InferenceGatewayOTLPExport) ProtoMessage() {}
 
 func (x *InferenceGatewayOTLPExport) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[128]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10200,7 +10257,7 @@ func (x *InferenceGatewayOTLPExport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayOTLPExport.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayOTLPExport) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{128}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *InferenceGatewayOTLPExport) GetEndpoint() string {
@@ -10232,7 +10289,7 @@ type InferenceGatewayProcessor struct {
 
 func (x *InferenceGatewayProcessor) Reset() {
 	*x = InferenceGatewayProcessor{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[129]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10244,7 +10301,7 @@ func (x *InferenceGatewayProcessor) String() string {
 func (*InferenceGatewayProcessor) ProtoMessage() {}
 
 func (x *InferenceGatewayProcessor) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[129]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10257,7 +10314,7 @@ func (x *InferenceGatewayProcessor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayProcessor.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayProcessor) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{129}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *InferenceGatewayProcessor) GetFailureMode() string {
@@ -10291,7 +10348,7 @@ type InferenceGatewayFailover struct {
 
 func (x *InferenceGatewayFailover) Reset() {
 	*x = InferenceGatewayFailover{}
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[130]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10303,7 +10360,7 @@ func (x *InferenceGatewayFailover) String() string {
 func (*InferenceGatewayFailover) ProtoMessage() {}
 
 func (x *InferenceGatewayFailover) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[130]
+	mi := &file_private_pbconfigentry_config_entry_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10316,7 +10373,7 @@ func (x *InferenceGatewayFailover) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferenceGatewayFailover.ProtoReflect.Descriptor instead.
 func (*InferenceGatewayFailover) Descriptor() ([]byte, []int) {
-	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{130}
+	return file_private_pbconfigentry_config_entry_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *InferenceGatewayFailover) GetRetryOn() []string {
@@ -11063,11 +11120,14 @@ const file_private_pbconfigentry_config_entry_proto_rawDesc = "" +
 	"\bServices\x18\x05 \x03(\v2>.hashicorp.consul.internal.configentry.ExportedServicesServiceR\bServices\x1a7\n" +
 	"\tMetaEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xaa\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x83\x02\n" +
 	"\x17ExportedServicesService\x12\x12\n" +
 	"\x04Name\x18\x01 \x01(\tR\x04Name\x12\x1c\n" +
 	"\tNamespace\x18\x02 \x01(\tR\tNamespace\x12]\n" +
-	"\tConsumers\x18\x03 \x03(\v2?.hashicorp.consul.internal.configentry.ExportedServicesConsumerR\tConsumers\"r\n" +
+	"\tConsumers\x18\x03 \x03(\v2?.hashicorp.consul.internal.configentry.ExportedServicesConsumerR\tConsumers\x12W\n" +
+	"\aSubsets\x18\x04 \x03(\v2=.hashicorp.consul.internal.configentry.ExportedServicesSubsetR\aSubsets\",\n" +
+	"\x16ExportedServicesSubset\x12\x12\n" +
+	"\x04Name\x18\x01 \x01(\tR\x04Name\"r\n" +
 	"\x18ExportedServicesConsumer\x12\x1c\n" +
 	"\tPartition\x18\x01 \x01(\tR\tPartition\x12\x12\n" +
 	"\x04Peer\x18\x02 \x01(\tR\x04Peer\x12$\n" +
@@ -11228,7 +11288,7 @@ func file_private_pbconfigentry_config_entry_proto_rawDescGZIP() []byte {
 }
 
 var file_private_pbconfigentry_config_entry_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
-var file_private_pbconfigentry_config_entry_proto_msgTypes = make([]protoimpl.MessageInfo, 156)
+var file_private_pbconfigentry_config_entry_proto_msgTypes = make([]protoimpl.MessageInfo, 157)
 var file_private_pbconfigentry_config_entry_proto_goTypes = []any{
 	(Kind)(0),                                   // 0: hashicorp.consul.internal.configentry.Kind
 	(PathWithEscapedSlashesAction)(0),           // 1: hashicorp.consul.internal.configentry.PathWithEscapedSlashesAction
@@ -11364,60 +11424,61 @@ var file_private_pbconfigentry_config_entry_proto_goTypes = []any{
 	(*JWTCacheConfig)(nil),                      // 131: hashicorp.consul.internal.configentry.JWTCacheConfig
 	(*ExportedServices)(nil),                    // 132: hashicorp.consul.internal.configentry.ExportedServices
 	(*ExportedServicesService)(nil),             // 133: hashicorp.consul.internal.configentry.ExportedServicesService
-	(*ExportedServicesConsumer)(nil),            // 134: hashicorp.consul.internal.configentry.ExportedServicesConsumer
-	(*InferenceGateway)(nil),                    // 135: hashicorp.consul.internal.configentry.InferenceGateway
-	(*InferenceGatewayPII)(nil),                 // 136: hashicorp.consul.internal.configentry.InferenceGatewayPII
-	(*InferenceGatewayPIIMask)(nil),             // 137: hashicorp.consul.internal.configentry.InferenceGatewayPIIMask
-	(*InferenceGatewayPIIDetector)(nil),         // 138: hashicorp.consul.internal.configentry.InferenceGatewayPIIDetector
-	(*InferenceGatewayObservability)(nil),       // 139: hashicorp.consul.internal.configentry.InferenceGatewayObservability
-	(*InferenceGatewayMetrics)(nil),             // 140: hashicorp.consul.internal.configentry.InferenceGatewayMetrics
-	(*InferenceGatewayMetricsPrometheus)(nil),   // 141: hashicorp.consul.internal.configentry.InferenceGatewayMetricsPrometheus
-	(*InferenceGatewayTracing)(nil),             // 142: hashicorp.consul.internal.configentry.InferenceGatewayTracing
-	(*InferenceGatewayOTLPExport)(nil),          // 143: hashicorp.consul.internal.configentry.InferenceGatewayOTLPExport
-	(*InferenceGatewayProcessor)(nil),           // 144: hashicorp.consul.internal.configentry.InferenceGatewayProcessor
-	(*InferenceGatewayFailover)(nil),            // 145: hashicorp.consul.internal.configentry.InferenceGatewayFailover
-	nil,                                         // 146: hashicorp.consul.internal.configentry.MeshConfig.MetaEntry
-	nil,                                         // 147: hashicorp.consul.internal.configentry.ServiceResolver.SubsetsEntry
-	nil,                                         // 148: hashicorp.consul.internal.configentry.ServiceResolver.FailoverEntry
-	nil,                                         // 149: hashicorp.consul.internal.configentry.ServiceResolver.MetaEntry
-	nil,                                         // 150: hashicorp.consul.internal.configentry.IngressGateway.MetaEntry
-	nil,                                         // 151: hashicorp.consul.internal.configentry.IngressService.MetaEntry
-	nil,                                         // 152: hashicorp.consul.internal.configentry.TerminatingGateway.MetaEntry
-	nil,                                         // 153: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.AddEntry
-	nil,                                         // 154: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.SetEntry
-	nil,                                         // 155: hashicorp.consul.internal.configentry.ServiceIntentions.MetaEntry
-	nil,                                         // 156: hashicorp.consul.internal.configentry.SourceIntention.LegacyMetaEntry
-	nil,                                         // 157: hashicorp.consul.internal.configentry.ServiceDefaults.MetaEntry
-	nil,                                         // 158: hashicorp.consul.internal.configentry.APIGateway.MetaEntry
-	nil,                                         // 159: hashicorp.consul.internal.configentry.BoundAPIGateway.MetaEntry
-	nil,                                         // 160: hashicorp.consul.internal.configentry.BoundAPIGateway.ServicesEntry
-	nil,                                         // 161: hashicorp.consul.internal.configentry.FileSystemCertificate.MetaEntry
-	nil,                                         // 162: hashicorp.consul.internal.configentry.InlineCertificate.MetaEntry
-	nil,                                         // 163: hashicorp.consul.internal.configentry.HTTPRoute.MetaEntry
-	nil,                                         // 164: hashicorp.consul.internal.configentry.HTTPHeaderFilter.AddEntry
-	nil,                                         // 165: hashicorp.consul.internal.configentry.HTTPHeaderFilter.SetEntry
-	nil,                                         // 166: hashicorp.consul.internal.configentry.TCPRoute.MetaEntry
-	nil,                                         // 167: hashicorp.consul.internal.configentry.SamenessGroup.MetaEntry
-	nil,                                         // 168: hashicorp.consul.internal.configentry.JWTProvider.MetaEntry
-	nil,                                         // 169: hashicorp.consul.internal.configentry.ExportedServices.MetaEntry
-	nil,                                         // 170: hashicorp.consul.internal.configentry.InferenceGateway.MetaEntry
-	(*pbcommon.EnterpriseMeta)(nil),             // 171: hashicorp.consul.internal.common.EnterpriseMeta
-	(*pbcommon.RaftIndex)(nil),                  // 172: hashicorp.consul.internal.common.RaftIndex
-	(*durationpb.Duration)(nil),                 // 173: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),               // 174: google.protobuf.Timestamp
-	(*pbcommon.EnvoyExtension)(nil),             // 175: hashicorp.consul.internal.common.EnvoyExtension
-	(*wrapperspb.BoolValue)(nil),                // 176: google.protobuf.BoolValue
-	(*wrapperspb.Int32Value)(nil),               // 177: google.protobuf.Int32Value
+	(*ExportedServicesSubset)(nil),              // 134: hashicorp.consul.internal.configentry.ExportedServicesSubset
+	(*ExportedServicesConsumer)(nil),            // 135: hashicorp.consul.internal.configentry.ExportedServicesConsumer
+	(*InferenceGateway)(nil),                    // 136: hashicorp.consul.internal.configentry.InferenceGateway
+	(*InferenceGatewayPII)(nil),                 // 137: hashicorp.consul.internal.configentry.InferenceGatewayPII
+	(*InferenceGatewayPIIMask)(nil),             // 138: hashicorp.consul.internal.configentry.InferenceGatewayPIIMask
+	(*InferenceGatewayPIIDetector)(nil),         // 139: hashicorp.consul.internal.configentry.InferenceGatewayPIIDetector
+	(*InferenceGatewayObservability)(nil),       // 140: hashicorp.consul.internal.configentry.InferenceGatewayObservability
+	(*InferenceGatewayMetrics)(nil),             // 141: hashicorp.consul.internal.configentry.InferenceGatewayMetrics
+	(*InferenceGatewayMetricsPrometheus)(nil),   // 142: hashicorp.consul.internal.configentry.InferenceGatewayMetricsPrometheus
+	(*InferenceGatewayTracing)(nil),             // 143: hashicorp.consul.internal.configentry.InferenceGatewayTracing
+	(*InferenceGatewayOTLPExport)(nil),          // 144: hashicorp.consul.internal.configentry.InferenceGatewayOTLPExport
+	(*InferenceGatewayProcessor)(nil),           // 145: hashicorp.consul.internal.configentry.InferenceGatewayProcessor
+	(*InferenceGatewayFailover)(nil),            // 146: hashicorp.consul.internal.configentry.InferenceGatewayFailover
+	nil,                                         // 147: hashicorp.consul.internal.configentry.MeshConfig.MetaEntry
+	nil,                                         // 148: hashicorp.consul.internal.configentry.ServiceResolver.SubsetsEntry
+	nil,                                         // 149: hashicorp.consul.internal.configentry.ServiceResolver.FailoverEntry
+	nil,                                         // 150: hashicorp.consul.internal.configentry.ServiceResolver.MetaEntry
+	nil,                                         // 151: hashicorp.consul.internal.configentry.IngressGateway.MetaEntry
+	nil,                                         // 152: hashicorp.consul.internal.configentry.IngressService.MetaEntry
+	nil,                                         // 153: hashicorp.consul.internal.configentry.TerminatingGateway.MetaEntry
+	nil,                                         // 154: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.AddEntry
+	nil,                                         // 155: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.SetEntry
+	nil,                                         // 156: hashicorp.consul.internal.configentry.ServiceIntentions.MetaEntry
+	nil,                                         // 157: hashicorp.consul.internal.configentry.SourceIntention.LegacyMetaEntry
+	nil,                                         // 158: hashicorp.consul.internal.configentry.ServiceDefaults.MetaEntry
+	nil,                                         // 159: hashicorp.consul.internal.configentry.APIGateway.MetaEntry
+	nil,                                         // 160: hashicorp.consul.internal.configentry.BoundAPIGateway.MetaEntry
+	nil,                                         // 161: hashicorp.consul.internal.configentry.BoundAPIGateway.ServicesEntry
+	nil,                                         // 162: hashicorp.consul.internal.configentry.FileSystemCertificate.MetaEntry
+	nil,                                         // 163: hashicorp.consul.internal.configentry.InlineCertificate.MetaEntry
+	nil,                                         // 164: hashicorp.consul.internal.configentry.HTTPRoute.MetaEntry
+	nil,                                         // 165: hashicorp.consul.internal.configentry.HTTPHeaderFilter.AddEntry
+	nil,                                         // 166: hashicorp.consul.internal.configentry.HTTPHeaderFilter.SetEntry
+	nil,                                         // 167: hashicorp.consul.internal.configentry.TCPRoute.MetaEntry
+	nil,                                         // 168: hashicorp.consul.internal.configentry.SamenessGroup.MetaEntry
+	nil,                                         // 169: hashicorp.consul.internal.configentry.JWTProvider.MetaEntry
+	nil,                                         // 170: hashicorp.consul.internal.configentry.ExportedServices.MetaEntry
+	nil,                                         // 171: hashicorp.consul.internal.configentry.InferenceGateway.MetaEntry
+	(*pbcommon.EnterpriseMeta)(nil),             // 172: hashicorp.consul.internal.common.EnterpriseMeta
+	(*pbcommon.RaftIndex)(nil),                  // 173: hashicorp.consul.internal.common.RaftIndex
+	(*durationpb.Duration)(nil),                 // 174: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),               // 175: google.protobuf.Timestamp
+	(*pbcommon.EnvoyExtension)(nil),             // 176: hashicorp.consul.internal.common.EnvoyExtension
+	(*wrapperspb.BoolValue)(nil),                // 177: google.protobuf.BoolValue
+	(*wrapperspb.Int32Value)(nil),               // 178: google.protobuf.Int32Value
 }
 var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	17,  // 0: hashicorp.consul.internal.configentry.GetResolvedExportedServicesResponse.services:type_name -> hashicorp.consul.internal.configentry.ResolvedExportedService
-	171, // 1: hashicorp.consul.internal.configentry.ResolvedExportedService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	172, // 1: hashicorp.consul.internal.configentry.ResolvedExportedService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	18,  // 2: hashicorp.consul.internal.configentry.ResolvedExportedService.Consumers:type_name -> hashicorp.consul.internal.configentry.Consumers
 	21,  // 3: hashicorp.consul.internal.configentry.GetImportedServicesResponse.Services:type_name -> hashicorp.consul.internal.configentry.ImportedService
-	171, // 4: hashicorp.consul.internal.configentry.ImportedService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	172, // 4: hashicorp.consul.internal.configentry.ImportedService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	0,   // 5: hashicorp.consul.internal.configentry.ConfigEntry.Kind:type_name -> hashicorp.consul.internal.configentry.Kind
-	171, // 6: hashicorp.consul.internal.configentry.ConfigEntry.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
-	172, // 7: hashicorp.consul.internal.configentry.ConfigEntry.RaftIndex:type_name -> hashicorp.consul.internal.common.RaftIndex
+	172, // 6: hashicorp.consul.internal.configentry.ConfigEntry.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	173, // 7: hashicorp.consul.internal.configentry.ConfigEntry.RaftIndex:type_name -> hashicorp.consul.internal.common.RaftIndex
 	23,  // 8: hashicorp.consul.internal.configentry.ConfigEntry.MeshConfig:type_name -> hashicorp.consul.internal.configentry.MeshConfig
 	31,  // 9: hashicorp.consul.internal.configentry.ConfigEntry.ServiceResolver:type_name -> hashicorp.consul.internal.configentry.ServiceResolver
 	43,  // 10: hashicorp.consul.internal.configentry.ConfigEntry.IngressGateway:type_name -> hashicorp.consul.internal.configentry.IngressGateway
@@ -11432,12 +11493,12 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	116, // 19: hashicorp.consul.internal.configentry.ConfigEntry.JWTProvider:type_name -> hashicorp.consul.internal.configentry.JWTProvider
 	132, // 20: hashicorp.consul.internal.configentry.ConfigEntry.ExportedServices:type_name -> hashicorp.consul.internal.configentry.ExportedServices
 	90,  // 21: hashicorp.consul.internal.configentry.ConfigEntry.FileSystemCertificate:type_name -> hashicorp.consul.internal.configentry.FileSystemCertificate
-	135, // 22: hashicorp.consul.internal.configentry.ConfigEntry.InferenceGateway:type_name -> hashicorp.consul.internal.configentry.InferenceGateway
+	136, // 22: hashicorp.consul.internal.configentry.ConfigEntry.InferenceGateway:type_name -> hashicorp.consul.internal.configentry.InferenceGateway
 	49,  // 23: hashicorp.consul.internal.configentry.ConfigEntry.TerminatingGateway:type_name -> hashicorp.consul.internal.configentry.TerminatingGateway
 	24,  // 24: hashicorp.consul.internal.configentry.MeshConfig.TransparentProxy:type_name -> hashicorp.consul.internal.configentry.TransparentProxyMeshConfig
 	25,  // 25: hashicorp.consul.internal.configentry.MeshConfig.TLS:type_name -> hashicorp.consul.internal.configentry.MeshTLSConfig
 	27,  // 26: hashicorp.consul.internal.configentry.MeshConfig.HTTP:type_name -> hashicorp.consul.internal.configentry.MeshHTTPConfig
-	146, // 27: hashicorp.consul.internal.configentry.MeshConfig.Meta:type_name -> hashicorp.consul.internal.configentry.MeshConfig.MetaEntry
+	147, // 27: hashicorp.consul.internal.configentry.MeshConfig.Meta:type_name -> hashicorp.consul.internal.configentry.MeshConfig.MetaEntry
 	29,  // 28: hashicorp.consul.internal.configentry.MeshConfig.Peering:type_name -> hashicorp.consul.internal.configentry.PeeringMeshConfig
 	26,  // 29: hashicorp.consul.internal.configentry.MeshTLSConfig.Incoming:type_name -> hashicorp.consul.internal.configentry.MeshDirectionalTLSConfig
 	26,  // 30: hashicorp.consul.internal.configentry.MeshTLSConfig.Outgoing:type_name -> hashicorp.consul.internal.configentry.MeshDirectionalTLSConfig
@@ -11445,13 +11506,13 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	30,  // 32: hashicorp.consul.internal.configentry.MeshDirectionalHTTPConfig.RequestNormalization:type_name -> hashicorp.consul.internal.configentry.RequestNormalizationMeshConfig
 	1,   // 33: hashicorp.consul.internal.configentry.RequestNormalizationMeshConfig.PathWithEscapedSlashesAction:type_name -> hashicorp.consul.internal.configentry.PathWithEscapedSlashesAction
 	2,   // 34: hashicorp.consul.internal.configentry.RequestNormalizationMeshConfig.HeadersWithUnderscoresAction:type_name -> hashicorp.consul.internal.configentry.HeadersWithUnderscoresAction
-	147, // 35: hashicorp.consul.internal.configentry.ServiceResolver.Subsets:type_name -> hashicorp.consul.internal.configentry.ServiceResolver.SubsetsEntry
+	148, // 35: hashicorp.consul.internal.configentry.ServiceResolver.Subsets:type_name -> hashicorp.consul.internal.configentry.ServiceResolver.SubsetsEntry
 	33,  // 36: hashicorp.consul.internal.configentry.ServiceResolver.Redirect:type_name -> hashicorp.consul.internal.configentry.ServiceResolverRedirect
-	148, // 37: hashicorp.consul.internal.configentry.ServiceResolver.Failover:type_name -> hashicorp.consul.internal.configentry.ServiceResolver.FailoverEntry
-	173, // 38: hashicorp.consul.internal.configentry.ServiceResolver.ConnectTimeout:type_name -> google.protobuf.Duration
+	149, // 37: hashicorp.consul.internal.configentry.ServiceResolver.Failover:type_name -> hashicorp.consul.internal.configentry.ServiceResolver.FailoverEntry
+	174, // 38: hashicorp.consul.internal.configentry.ServiceResolver.ConnectTimeout:type_name -> google.protobuf.Duration
 	38,  // 39: hashicorp.consul.internal.configentry.ServiceResolver.LoadBalancer:type_name -> hashicorp.consul.internal.configentry.LoadBalancer
-	149, // 40: hashicorp.consul.internal.configentry.ServiceResolver.Meta:type_name -> hashicorp.consul.internal.configentry.ServiceResolver.MetaEntry
-	173, // 41: hashicorp.consul.internal.configentry.ServiceResolver.RequestTimeout:type_name -> google.protobuf.Duration
+	150, // 40: hashicorp.consul.internal.configentry.ServiceResolver.Meta:type_name -> hashicorp.consul.internal.configentry.ServiceResolver.MetaEntry
+	174, // 41: hashicorp.consul.internal.configentry.ServiceResolver.RequestTimeout:type_name -> google.protobuf.Duration
 	36,  // 42: hashicorp.consul.internal.configentry.ServiceResolver.PrioritizeByLocality:type_name -> hashicorp.consul.internal.configentry.ServiceResolverPrioritizeByLocality
 	37,  // 43: hashicorp.consul.internal.configentry.ServiceResolverFailover.Targets:type_name -> hashicorp.consul.internal.configentry.ServiceResolverFailoverTarget
 	35,  // 44: hashicorp.consul.internal.configentry.ServiceResolverFailover.Policy:type_name -> hashicorp.consul.internal.configentry.ServiceResolverFailoverPolicy
@@ -11459,10 +11520,10 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	40,  // 46: hashicorp.consul.internal.configentry.LoadBalancer.LeastRequestConfig:type_name -> hashicorp.consul.internal.configentry.LeastRequestConfig
 	41,  // 47: hashicorp.consul.internal.configentry.LoadBalancer.HashPolicies:type_name -> hashicorp.consul.internal.configentry.HashPolicy
 	42,  // 48: hashicorp.consul.internal.configentry.HashPolicy.CookieConfig:type_name -> hashicorp.consul.internal.configentry.CookieConfig
-	173, // 49: hashicorp.consul.internal.configentry.CookieConfig.TTL:type_name -> google.protobuf.Duration
+	174, // 49: hashicorp.consul.internal.configentry.CookieConfig.TTL:type_name -> google.protobuf.Duration
 	45,  // 50: hashicorp.consul.internal.configentry.IngressGateway.TLS:type_name -> hashicorp.consul.internal.configentry.GatewayTLSConfig
 	47,  // 51: hashicorp.consul.internal.configentry.IngressGateway.Listeners:type_name -> hashicorp.consul.internal.configentry.IngressListener
-	150, // 52: hashicorp.consul.internal.configentry.IngressGateway.Meta:type_name -> hashicorp.consul.internal.configentry.IngressGateway.MetaEntry
+	151, // 52: hashicorp.consul.internal.configentry.IngressGateway.Meta:type_name -> hashicorp.consul.internal.configentry.IngressGateway.MetaEntry
 	44,  // 53: hashicorp.consul.internal.configentry.IngressGateway.Defaults:type_name -> hashicorp.consul.internal.configentry.IngressServiceConfig
 	71,  // 54: hashicorp.consul.internal.configentry.IngressServiceConfig.PassiveHealthCheck:type_name -> hashicorp.consul.internal.configentry.PassiveHealthCheck
 	46,  // 55: hashicorp.consul.internal.configentry.GatewayTLSConfig.SDS:type_name -> hashicorp.consul.internal.configentry.GatewayTLSSDSConfig
@@ -11471,29 +11532,29 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	53,  // 58: hashicorp.consul.internal.configentry.IngressService.TLS:type_name -> hashicorp.consul.internal.configentry.GatewayServiceTLSConfig
 	54,  // 59: hashicorp.consul.internal.configentry.IngressService.RequestHeaders:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderModifiers
 	54,  // 60: hashicorp.consul.internal.configentry.IngressService.ResponseHeaders:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderModifiers
-	151, // 61: hashicorp.consul.internal.configentry.IngressService.Meta:type_name -> hashicorp.consul.internal.configentry.IngressService.MetaEntry
-	171, // 62: hashicorp.consul.internal.configentry.IngressService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	152, // 61: hashicorp.consul.internal.configentry.IngressService.Meta:type_name -> hashicorp.consul.internal.configentry.IngressService.MetaEntry
+	172, // 62: hashicorp.consul.internal.configentry.IngressService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	71,  // 63: hashicorp.consul.internal.configentry.IngressService.PassiveHealthCheck:type_name -> hashicorp.consul.internal.configentry.PassiveHealthCheck
 	50,  // 64: hashicorp.consul.internal.configentry.TerminatingGateway.Services:type_name -> hashicorp.consul.internal.configentry.LinkedService
 	51,  // 65: hashicorp.consul.internal.configentry.TerminatingGateway.CredentialInjection:type_name -> hashicorp.consul.internal.configentry.GatewayCredentialInjection
-	152, // 66: hashicorp.consul.internal.configentry.TerminatingGateway.Meta:type_name -> hashicorp.consul.internal.configentry.TerminatingGateway.MetaEntry
-	171, // 67: hashicorp.consul.internal.configentry.LinkedService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	153, // 66: hashicorp.consul.internal.configentry.TerminatingGateway.Meta:type_name -> hashicorp.consul.internal.configentry.TerminatingGateway.MetaEntry
+	172, // 67: hashicorp.consul.internal.configentry.LinkedService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	52,  // 68: hashicorp.consul.internal.configentry.LinkedService.Credential:type_name -> hashicorp.consul.internal.configentry.GatewayServiceCredential
 	46,  // 69: hashicorp.consul.internal.configentry.GatewayServiceTLSConfig.SDS:type_name -> hashicorp.consul.internal.configentry.GatewayTLSSDSConfig
-	153, // 70: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.Add:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderModifiers.AddEntry
-	154, // 71: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.Set:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderModifiers.SetEntry
+	154, // 70: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.Add:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderModifiers.AddEntry
+	155, // 71: hashicorp.consul.internal.configentry.HTTPHeaderModifiers.Set:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderModifiers.SetEntry
 	59,  // 72: hashicorp.consul.internal.configentry.ServiceIntentions.Sources:type_name -> hashicorp.consul.internal.configentry.SourceIntention
-	155, // 73: hashicorp.consul.internal.configentry.ServiceIntentions.Meta:type_name -> hashicorp.consul.internal.configentry.ServiceIntentions.MetaEntry
+	156, // 73: hashicorp.consul.internal.configentry.ServiceIntentions.Meta:type_name -> hashicorp.consul.internal.configentry.ServiceIntentions.MetaEntry
 	56,  // 74: hashicorp.consul.internal.configentry.ServiceIntentions.JWT:type_name -> hashicorp.consul.internal.configentry.IntentionJWTRequirement
 	57,  // 75: hashicorp.consul.internal.configentry.IntentionJWTRequirement.Providers:type_name -> hashicorp.consul.internal.configentry.IntentionJWTProvider
 	58,  // 76: hashicorp.consul.internal.configentry.IntentionJWTProvider.VerifyClaims:type_name -> hashicorp.consul.internal.configentry.IntentionJWTClaimVerification
 	3,   // 77: hashicorp.consul.internal.configentry.SourceIntention.Action:type_name -> hashicorp.consul.internal.configentry.IntentionAction
 	60,  // 78: hashicorp.consul.internal.configentry.SourceIntention.Permissions:type_name -> hashicorp.consul.internal.configentry.IntentionPermission
 	4,   // 79: hashicorp.consul.internal.configentry.SourceIntention.Type:type_name -> hashicorp.consul.internal.configentry.IntentionSourceType
-	156, // 80: hashicorp.consul.internal.configentry.SourceIntention.LegacyMeta:type_name -> hashicorp.consul.internal.configentry.SourceIntention.LegacyMetaEntry
-	174, // 81: hashicorp.consul.internal.configentry.SourceIntention.LegacyCreateTime:type_name -> google.protobuf.Timestamp
-	174, // 82: hashicorp.consul.internal.configentry.SourceIntention.LegacyUpdateTime:type_name -> google.protobuf.Timestamp
-	171, // 83: hashicorp.consul.internal.configentry.SourceIntention.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	157, // 80: hashicorp.consul.internal.configentry.SourceIntention.LegacyMeta:type_name -> hashicorp.consul.internal.configentry.SourceIntention.LegacyMetaEntry
+	175, // 81: hashicorp.consul.internal.configentry.SourceIntention.LegacyCreateTime:type_name -> google.protobuf.Timestamp
+	175, // 82: hashicorp.consul.internal.configentry.SourceIntention.LegacyUpdateTime:type_name -> google.protobuf.Timestamp
+	172, // 83: hashicorp.consul.internal.configentry.SourceIntention.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	3,   // 84: hashicorp.consul.internal.configentry.IntentionPermission.Action:type_name -> hashicorp.consul.internal.configentry.IntentionAction
 	61,  // 85: hashicorp.consul.internal.configentry.IntentionPermission.HTTP:type_name -> hashicorp.consul.internal.configentry.IntentionHTTPPermission
 	56,  // 86: hashicorp.consul.internal.configentry.IntentionPermission.JWT:type_name -> hashicorp.consul.internal.configentry.IntentionJWTRequirement
@@ -11505,23 +11566,23 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	68,  // 92: hashicorp.consul.internal.configentry.ServiceDefaults.UpstreamConfig:type_name -> hashicorp.consul.internal.configentry.UpstreamConfiguration
 	72,  // 93: hashicorp.consul.internal.configentry.ServiceDefaults.Destination:type_name -> hashicorp.consul.internal.configentry.DestinationConfig
 	73,  // 94: hashicorp.consul.internal.configentry.ServiceDefaults.RateLimits:type_name -> hashicorp.consul.internal.configentry.RateLimits
-	157, // 95: hashicorp.consul.internal.configentry.ServiceDefaults.Meta:type_name -> hashicorp.consul.internal.configentry.ServiceDefaults.MetaEntry
-	175, // 96: hashicorp.consul.internal.configentry.ServiceDefaults.EnvoyExtensions:type_name -> hashicorp.consul.internal.common.EnvoyExtension
+	158, // 95: hashicorp.consul.internal.configentry.ServiceDefaults.Meta:type_name -> hashicorp.consul.internal.configentry.ServiceDefaults.MetaEntry
+	176, // 96: hashicorp.consul.internal.configentry.ServiceDefaults.EnvoyExtensions:type_name -> hashicorp.consul.internal.common.EnvoyExtension
 	6,   // 97: hashicorp.consul.internal.configentry.ServiceDefaults.MutualTLSMode:type_name -> hashicorp.consul.internal.configentry.MutualTLSMode
 	7,   // 98: hashicorp.consul.internal.configentry.MeshGatewayConfig.Mode:type_name -> hashicorp.consul.internal.configentry.MeshGatewayMode
 	67,  // 99: hashicorp.consul.internal.configentry.ExposeConfig.Paths:type_name -> hashicorp.consul.internal.configentry.ExposePath
 	69,  // 100: hashicorp.consul.internal.configentry.UpstreamConfiguration.Overrides:type_name -> hashicorp.consul.internal.configentry.UpstreamConfig
 	69,  // 101: hashicorp.consul.internal.configentry.UpstreamConfiguration.Defaults:type_name -> hashicorp.consul.internal.configentry.UpstreamConfig
-	171, // 102: hashicorp.consul.internal.configentry.UpstreamConfig.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	172, // 102: hashicorp.consul.internal.configentry.UpstreamConfig.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	70,  // 103: hashicorp.consul.internal.configentry.UpstreamConfig.Limits:type_name -> hashicorp.consul.internal.configentry.UpstreamLimits
 	71,  // 104: hashicorp.consul.internal.configentry.UpstreamConfig.PassiveHealthCheck:type_name -> hashicorp.consul.internal.configentry.PassiveHealthCheck
 	65,  // 105: hashicorp.consul.internal.configentry.UpstreamConfig.MeshGateway:type_name -> hashicorp.consul.internal.configentry.MeshGatewayConfig
 	71,  // 106: hashicorp.consul.internal.configentry.UpstreamLimits.PassiveHealthCheck:type_name -> hashicorp.consul.internal.configentry.PassiveHealthCheck
-	173, // 107: hashicorp.consul.internal.configentry.PassiveHealthCheck.Interval:type_name -> google.protobuf.Duration
-	173, // 108: hashicorp.consul.internal.configentry.PassiveHealthCheck.BaseEjectionTime:type_name -> google.protobuf.Duration
+	174, // 107: hashicorp.consul.internal.configentry.PassiveHealthCheck.Interval:type_name -> google.protobuf.Duration
+	174, // 108: hashicorp.consul.internal.configentry.PassiveHealthCheck.BaseEjectionTime:type_name -> google.protobuf.Duration
 	74,  // 109: hashicorp.consul.internal.configentry.RateLimits.InstanceLevel:type_name -> hashicorp.consul.internal.configentry.InstanceLevelRateLimits
 	75,  // 110: hashicorp.consul.internal.configentry.InstanceLevelRateLimits.Routes:type_name -> hashicorp.consul.internal.configentry.InstanceLevelRouteRateLimits
-	158, // 111: hashicorp.consul.internal.configentry.APIGateway.Meta:type_name -> hashicorp.consul.internal.configentry.APIGateway.MetaEntry
+	159, // 111: hashicorp.consul.internal.configentry.APIGateway.Meta:type_name -> hashicorp.consul.internal.configentry.APIGateway.MetaEntry
 	80,  // 112: hashicorp.consul.internal.configentry.APIGateway.Listeners:type_name -> hashicorp.consul.internal.configentry.APIGatewayListener
 	78,  // 113: hashicorp.consul.internal.configentry.APIGateway.Status:type_name -> hashicorp.consul.internal.configentry.Status
 	45,  // 114: hashicorp.consul.internal.configentry.APIGateway.TLS:type_name -> hashicorp.consul.internal.configentry.GatewayTLSConfig
@@ -11529,7 +11590,7 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	77,  // 116: hashicorp.consul.internal.configentry.APIGateway.ExtAuthz:type_name -> hashicorp.consul.internal.configentry.APIGatewayExtAuthz
 	79,  // 117: hashicorp.consul.internal.configentry.Status.Conditions:type_name -> hashicorp.consul.internal.configentry.Condition
 	86,  // 118: hashicorp.consul.internal.configentry.Condition.Resource:type_name -> hashicorp.consul.internal.configentry.ResourceReference
-	174, // 119: hashicorp.consul.internal.configentry.Condition.LastTransitionTime:type_name -> google.protobuf.Timestamp
+	175, // 119: hashicorp.consul.internal.configentry.Condition.LastTransitionTime:type_name -> google.protobuf.Timestamp
 	8,   // 120: hashicorp.consul.internal.configentry.APIGatewayListener.Protocol:type_name -> hashicorp.consul.internal.configentry.APIGatewayListenerProtocol
 	81,  // 121: hashicorp.consul.internal.configentry.APIGatewayListener.TLS:type_name -> hashicorp.consul.internal.configentry.APIGatewayTLSConfiguration
 	82,  // 122: hashicorp.consul.internal.configentry.APIGatewayListener.Override:type_name -> hashicorp.consul.internal.configentry.APIGatewayPolicy
@@ -11539,10 +11600,10 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	83,  // 126: hashicorp.consul.internal.configentry.APIGatewayPolicy.JWT:type_name -> hashicorp.consul.internal.configentry.APIGatewayJWTRequirement
 	84,  // 127: hashicorp.consul.internal.configentry.APIGatewayJWTRequirement.Providers:type_name -> hashicorp.consul.internal.configentry.APIGatewayJWTProvider
 	85,  // 128: hashicorp.consul.internal.configentry.APIGatewayJWTProvider.VerifyClaims:type_name -> hashicorp.consul.internal.configentry.APIGatewayJWTClaimVerification
-	171, // 129: hashicorp.consul.internal.configentry.ResourceReference.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
-	159, // 130: hashicorp.consul.internal.configentry.BoundAPIGateway.Meta:type_name -> hashicorp.consul.internal.configentry.BoundAPIGateway.MetaEntry
+	172, // 129: hashicorp.consul.internal.configentry.ResourceReference.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	160, // 130: hashicorp.consul.internal.configentry.BoundAPIGateway.Meta:type_name -> hashicorp.consul.internal.configentry.BoundAPIGateway.MetaEntry
 	89,  // 131: hashicorp.consul.internal.configentry.BoundAPIGateway.Listeners:type_name -> hashicorp.consul.internal.configentry.BoundAPIGatewayListener
-	160, // 132: hashicorp.consul.internal.configentry.BoundAPIGateway.Services:type_name -> hashicorp.consul.internal.configentry.BoundAPIGateway.ServicesEntry
+	161, // 132: hashicorp.consul.internal.configentry.BoundAPIGateway.Services:type_name -> hashicorp.consul.internal.configentry.BoundAPIGateway.ServicesEntry
 	86,  // 133: hashicorp.consul.internal.configentry.ListOfResourceReference.Ref:type_name -> hashicorp.consul.internal.configentry.ResourceReference
 	86,  // 134: hashicorp.consul.internal.configentry.BoundAPIGatewayListener.Certificates:type_name -> hashicorp.consul.internal.configentry.ResourceReference
 	86,  // 135: hashicorp.consul.internal.configentry.BoundAPIGatewayListener.Routes:type_name -> hashicorp.consul.internal.configentry.ResourceReference
@@ -11550,9 +11611,9 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	81,  // 137: hashicorp.consul.internal.configentry.BoundAPIGatewayListener.TLS:type_name -> hashicorp.consul.internal.configentry.APIGatewayTLSConfiguration
 	82,  // 138: hashicorp.consul.internal.configentry.BoundAPIGatewayListener.Override:type_name -> hashicorp.consul.internal.configentry.APIGatewayPolicy
 	82,  // 139: hashicorp.consul.internal.configentry.BoundAPIGatewayListener.Default:type_name -> hashicorp.consul.internal.configentry.APIGatewayPolicy
-	161, // 140: hashicorp.consul.internal.configentry.FileSystemCertificate.Meta:type_name -> hashicorp.consul.internal.configentry.FileSystemCertificate.MetaEntry
-	162, // 141: hashicorp.consul.internal.configentry.InlineCertificate.Meta:type_name -> hashicorp.consul.internal.configentry.InlineCertificate.MetaEntry
-	163, // 142: hashicorp.consul.internal.configentry.HTTPRoute.Meta:type_name -> hashicorp.consul.internal.configentry.HTTPRoute.MetaEntry
+	162, // 140: hashicorp.consul.internal.configentry.FileSystemCertificate.Meta:type_name -> hashicorp.consul.internal.configentry.FileSystemCertificate.MetaEntry
+	163, // 141: hashicorp.consul.internal.configentry.InlineCertificate.Meta:type_name -> hashicorp.consul.internal.configentry.InlineCertificate.MetaEntry
+	164, // 142: hashicorp.consul.internal.configentry.HTTPRoute.Meta:type_name -> hashicorp.consul.internal.configentry.HTTPRoute.MetaEntry
 	86,  // 143: hashicorp.consul.internal.configentry.HTTPRoute.Parents:type_name -> hashicorp.consul.internal.configentry.ResourceReference
 	93,  // 144: hashicorp.consul.internal.configentry.HTTPRoute.Rules:type_name -> hashicorp.consul.internal.configentry.HTTPRouteRule
 	78,  // 145: hashicorp.consul.internal.configentry.HTTPRoute.Status:type_name -> hashicorp.consul.internal.configentry.Status
@@ -11580,79 +11641,80 @@ var file_private_pbconfigentry_config_entry_proto_depIdxs = []int32{
 	103, // 167: hashicorp.consul.internal.configentry.ExtProcProcessing.Request:type_name -> hashicorp.consul.internal.configentry.ExtProcProcessingDirection
 	103, // 168: hashicorp.consul.internal.configentry.ExtProcProcessing.Response:type_name -> hashicorp.consul.internal.configentry.ExtProcProcessingDirection
 	110, // 169: hashicorp.consul.internal.configentry.HTTPResponseFilters.Headers:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderFilter
-	173, // 170: hashicorp.consul.internal.configentry.TimeoutFilter.RequestTimeout:type_name -> google.protobuf.Duration
-	173, // 171: hashicorp.consul.internal.configentry.TimeoutFilter.IdleTimeout:type_name -> google.protobuf.Duration
+	174, // 170: hashicorp.consul.internal.configentry.TimeoutFilter.RequestTimeout:type_name -> google.protobuf.Duration
+	174, // 171: hashicorp.consul.internal.configentry.TimeoutFilter.IdleTimeout:type_name -> google.protobuf.Duration
 	84,  // 172: hashicorp.consul.internal.configentry.JWTFilter.Providers:type_name -> hashicorp.consul.internal.configentry.APIGatewayJWTProvider
-	164, // 173: hashicorp.consul.internal.configentry.HTTPHeaderFilter.Add:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderFilter.AddEntry
-	165, // 174: hashicorp.consul.internal.configentry.HTTPHeaderFilter.Set:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderFilter.SetEntry
+	165, // 173: hashicorp.consul.internal.configentry.HTTPHeaderFilter.Add:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderFilter.AddEntry
+	166, // 174: hashicorp.consul.internal.configentry.HTTPHeaderFilter.Set:type_name -> hashicorp.consul.internal.configentry.HTTPHeaderFilter.SetEntry
 	98,  // 175: hashicorp.consul.internal.configentry.HTTPService.Filters:type_name -> hashicorp.consul.internal.configentry.HTTPFilters
-	171, // 176: hashicorp.consul.internal.configentry.HTTPService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	172, // 176: hashicorp.consul.internal.configentry.HTTPService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	105, // 177: hashicorp.consul.internal.configentry.HTTPService.ResponseFilters:type_name -> hashicorp.consul.internal.configentry.HTTPResponseFilters
 	53,  // 178: hashicorp.consul.internal.configentry.HTTPService.TLS:type_name -> hashicorp.consul.internal.configentry.GatewayServiceTLSConfig
 	70,  // 179: hashicorp.consul.internal.configentry.HTTPService.Limits:type_name -> hashicorp.consul.internal.configentry.UpstreamLimits
-	166, // 180: hashicorp.consul.internal.configentry.TCPRoute.Meta:type_name -> hashicorp.consul.internal.configentry.TCPRoute.MetaEntry
+	167, // 180: hashicorp.consul.internal.configentry.TCPRoute.Meta:type_name -> hashicorp.consul.internal.configentry.TCPRoute.MetaEntry
 	86,  // 181: hashicorp.consul.internal.configentry.TCPRoute.Parents:type_name -> hashicorp.consul.internal.configentry.ResourceReference
 	113, // 182: hashicorp.consul.internal.configentry.TCPRoute.Services:type_name -> hashicorp.consul.internal.configentry.TCPService
 	78,  // 183: hashicorp.consul.internal.configentry.TCPRoute.Status:type_name -> hashicorp.consul.internal.configentry.Status
-	171, // 184: hashicorp.consul.internal.configentry.TCPService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	172, // 184: hashicorp.consul.internal.configentry.TCPService.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	53,  // 185: hashicorp.consul.internal.configentry.TCPService.TLS:type_name -> hashicorp.consul.internal.configentry.GatewayServiceTLSConfig
 	70,  // 186: hashicorp.consul.internal.configentry.TCPService.Limits:type_name -> hashicorp.consul.internal.configentry.UpstreamLimits
 	115, // 187: hashicorp.consul.internal.configentry.SamenessGroup.Members:type_name -> hashicorp.consul.internal.configentry.SamenessGroupMember
-	167, // 188: hashicorp.consul.internal.configentry.SamenessGroup.Meta:type_name -> hashicorp.consul.internal.configentry.SamenessGroup.MetaEntry
-	171, // 189: hashicorp.consul.internal.configentry.SamenessGroup.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	168, // 188: hashicorp.consul.internal.configentry.SamenessGroup.Meta:type_name -> hashicorp.consul.internal.configentry.SamenessGroup.MetaEntry
+	172, // 189: hashicorp.consul.internal.configentry.SamenessGroup.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
 	117, // 190: hashicorp.consul.internal.configentry.JWTProvider.JSONWebKeySet:type_name -> hashicorp.consul.internal.configentry.JSONWebKeySet
 	126, // 191: hashicorp.consul.internal.configentry.JWTProvider.Locations:type_name -> hashicorp.consul.internal.configentry.JWTLocation
 	130, // 192: hashicorp.consul.internal.configentry.JWTProvider.Forwarding:type_name -> hashicorp.consul.internal.configentry.JWTForwardingConfig
 	131, // 193: hashicorp.consul.internal.configentry.JWTProvider.CacheConfig:type_name -> hashicorp.consul.internal.configentry.JWTCacheConfig
-	168, // 194: hashicorp.consul.internal.configentry.JWTProvider.Meta:type_name -> hashicorp.consul.internal.configentry.JWTProvider.MetaEntry
+	169, // 194: hashicorp.consul.internal.configentry.JWTProvider.Meta:type_name -> hashicorp.consul.internal.configentry.JWTProvider.MetaEntry
 	118, // 195: hashicorp.consul.internal.configentry.JSONWebKeySet.Local:type_name -> hashicorp.consul.internal.configentry.LocalJWKS
 	119, // 196: hashicorp.consul.internal.configentry.JSONWebKeySet.Remote:type_name -> hashicorp.consul.internal.configentry.RemoteJWKS
-	173, // 197: hashicorp.consul.internal.configentry.RemoteJWKS.CacheDuration:type_name -> google.protobuf.Duration
+	174, // 197: hashicorp.consul.internal.configentry.RemoteJWKS.CacheDuration:type_name -> google.protobuf.Duration
 	124, // 198: hashicorp.consul.internal.configentry.RemoteJWKS.RetryPolicy:type_name -> hashicorp.consul.internal.configentry.JWKSRetryPolicy
 	120, // 199: hashicorp.consul.internal.configentry.RemoteJWKS.JWKSCluster:type_name -> hashicorp.consul.internal.configentry.JWKSCluster
 	121, // 200: hashicorp.consul.internal.configentry.JWKSCluster.TLSCertificates:type_name -> hashicorp.consul.internal.configentry.JWKSTLSCertificate
-	173, // 201: hashicorp.consul.internal.configentry.JWKSCluster.ConnectTimeout:type_name -> google.protobuf.Duration
+	174, // 201: hashicorp.consul.internal.configentry.JWKSCluster.ConnectTimeout:type_name -> google.protobuf.Duration
 	122, // 202: hashicorp.consul.internal.configentry.JWKSTLSCertificate.CaCertificateProviderInstance:type_name -> hashicorp.consul.internal.configentry.JWKSTLSCertProviderInstance
 	123, // 203: hashicorp.consul.internal.configentry.JWKSTLSCertificate.TrustedCA:type_name -> hashicorp.consul.internal.configentry.JWKSTLSCertTrustedCA
 	125, // 204: hashicorp.consul.internal.configentry.JWKSRetryPolicy.RetryPolicyBackOff:type_name -> hashicorp.consul.internal.configentry.RetryPolicyBackOff
-	173, // 205: hashicorp.consul.internal.configentry.RetryPolicyBackOff.BaseInterval:type_name -> google.protobuf.Duration
-	173, // 206: hashicorp.consul.internal.configentry.RetryPolicyBackOff.MaxInterval:type_name -> google.protobuf.Duration
+	174, // 205: hashicorp.consul.internal.configentry.RetryPolicyBackOff.BaseInterval:type_name -> google.protobuf.Duration
+	174, // 206: hashicorp.consul.internal.configentry.RetryPolicyBackOff.MaxInterval:type_name -> google.protobuf.Duration
 	127, // 207: hashicorp.consul.internal.configentry.JWTLocation.Header:type_name -> hashicorp.consul.internal.configentry.JWTLocationHeader
 	128, // 208: hashicorp.consul.internal.configentry.JWTLocation.QueryParam:type_name -> hashicorp.consul.internal.configentry.JWTLocationQueryParam
 	129, // 209: hashicorp.consul.internal.configentry.JWTLocation.Cookie:type_name -> hashicorp.consul.internal.configentry.JWTLocationCookie
-	171, // 210: hashicorp.consul.internal.configentry.ExportedServices.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
-	169, // 211: hashicorp.consul.internal.configentry.ExportedServices.Meta:type_name -> hashicorp.consul.internal.configentry.ExportedServices.MetaEntry
+	172, // 210: hashicorp.consul.internal.configentry.ExportedServices.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	170, // 211: hashicorp.consul.internal.configentry.ExportedServices.Meta:type_name -> hashicorp.consul.internal.configentry.ExportedServices.MetaEntry
 	133, // 212: hashicorp.consul.internal.configentry.ExportedServices.Services:type_name -> hashicorp.consul.internal.configentry.ExportedServicesService
-	134, // 213: hashicorp.consul.internal.configentry.ExportedServicesService.Consumers:type_name -> hashicorp.consul.internal.configentry.ExportedServicesConsumer
-	144, // 214: hashicorp.consul.internal.configentry.InferenceGateway.Processor:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayProcessor
-	170, // 215: hashicorp.consul.internal.configentry.InferenceGateway.Meta:type_name -> hashicorp.consul.internal.configentry.InferenceGateway.MetaEntry
-	145, // 216: hashicorp.consul.internal.configentry.InferenceGateway.Failover:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayFailover
-	136, // 217: hashicorp.consul.internal.configentry.InferenceGateway.PII:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPII
-	139, // 218: hashicorp.consul.internal.configentry.InferenceGateway.Observability:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayObservability
-	13,  // 219: hashicorp.consul.internal.configentry.InferenceGatewayPII.Scope:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIScope
-	14,  // 220: hashicorp.consul.internal.configentry.InferenceGatewayPII.DefaultAction:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIAction
-	137, // 221: hashicorp.consul.internal.configentry.InferenceGatewayPII.Mask:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIMask
-	138, // 222: hashicorp.consul.internal.configentry.InferenceGatewayPII.Detectors:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIDetector
-	14,  // 223: hashicorp.consul.internal.configentry.InferenceGatewayPIIDetector.Action:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIAction
-	140, // 224: hashicorp.consul.internal.configentry.InferenceGatewayObservability.Metrics:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayMetrics
-	142, // 225: hashicorp.consul.internal.configentry.InferenceGatewayObservability.Tracing:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayTracing
-	176, // 226: hashicorp.consul.internal.configentry.InferenceGatewayMetrics.Enabled:type_name -> google.protobuf.BoolValue
-	141, // 227: hashicorp.consul.internal.configentry.InferenceGatewayMetrics.Prometheus:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayMetricsPrometheus
-	143, // 228: hashicorp.consul.internal.configentry.InferenceGatewayMetrics.OTLP:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayOTLPExport
-	177, // 229: hashicorp.consul.internal.configentry.InferenceGatewayMetricsPrometheus.Port:type_name -> google.protobuf.Int32Value
-	143, // 230: hashicorp.consul.internal.configentry.InferenceGatewayTracing.OTLP:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayOTLPExport
-	32,  // 231: hashicorp.consul.internal.configentry.ServiceResolver.SubsetsEntry.value:type_name -> hashicorp.consul.internal.configentry.ServiceResolverSubset
-	34,  // 232: hashicorp.consul.internal.configentry.ServiceResolver.FailoverEntry.value:type_name -> hashicorp.consul.internal.configentry.ServiceResolverFailover
-	88,  // 233: hashicorp.consul.internal.configentry.BoundAPIGateway.ServicesEntry.value:type_name -> hashicorp.consul.internal.configentry.ListOfResourceReference
-	15,  // 234: hashicorp.consul.internal.configentry.ConfigEntryService.GetResolvedExportedServices:input_type -> hashicorp.consul.internal.configentry.GetResolvedExportedServicesRequest
-	19,  // 235: hashicorp.consul.internal.configentry.ConfigEntryService.GetImportedServices:input_type -> hashicorp.consul.internal.configentry.GetImportedServicesRequest
-	16,  // 236: hashicorp.consul.internal.configentry.ConfigEntryService.GetResolvedExportedServices:output_type -> hashicorp.consul.internal.configentry.GetResolvedExportedServicesResponse
-	20,  // 237: hashicorp.consul.internal.configentry.ConfigEntryService.GetImportedServices:output_type -> hashicorp.consul.internal.configentry.GetImportedServicesResponse
-	236, // [236:238] is the sub-list for method output_type
-	234, // [234:236] is the sub-list for method input_type
-	234, // [234:234] is the sub-list for extension type_name
-	234, // [234:234] is the sub-list for extension extendee
-	0,   // [0:234] is the sub-list for field type_name
+	135, // 213: hashicorp.consul.internal.configentry.ExportedServicesService.Consumers:type_name -> hashicorp.consul.internal.configentry.ExportedServicesConsumer
+	134, // 214: hashicorp.consul.internal.configentry.ExportedServicesService.Subsets:type_name -> hashicorp.consul.internal.configentry.ExportedServicesSubset
+	145, // 215: hashicorp.consul.internal.configentry.InferenceGateway.Processor:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayProcessor
+	171, // 216: hashicorp.consul.internal.configentry.InferenceGateway.Meta:type_name -> hashicorp.consul.internal.configentry.InferenceGateway.MetaEntry
+	146, // 217: hashicorp.consul.internal.configentry.InferenceGateway.Failover:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayFailover
+	137, // 218: hashicorp.consul.internal.configentry.InferenceGateway.PII:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPII
+	140, // 219: hashicorp.consul.internal.configentry.InferenceGateway.Observability:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayObservability
+	13,  // 220: hashicorp.consul.internal.configentry.InferenceGatewayPII.Scope:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIScope
+	14,  // 221: hashicorp.consul.internal.configentry.InferenceGatewayPII.DefaultAction:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIAction
+	138, // 222: hashicorp.consul.internal.configentry.InferenceGatewayPII.Mask:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIMask
+	139, // 223: hashicorp.consul.internal.configentry.InferenceGatewayPII.Detectors:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIDetector
+	14,  // 224: hashicorp.consul.internal.configentry.InferenceGatewayPIIDetector.Action:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayPIIAction
+	141, // 225: hashicorp.consul.internal.configentry.InferenceGatewayObservability.Metrics:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayMetrics
+	143, // 226: hashicorp.consul.internal.configentry.InferenceGatewayObservability.Tracing:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayTracing
+	177, // 227: hashicorp.consul.internal.configentry.InferenceGatewayMetrics.Enabled:type_name -> google.protobuf.BoolValue
+	142, // 228: hashicorp.consul.internal.configentry.InferenceGatewayMetrics.Prometheus:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayMetricsPrometheus
+	144, // 229: hashicorp.consul.internal.configentry.InferenceGatewayMetrics.OTLP:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayOTLPExport
+	178, // 230: hashicorp.consul.internal.configentry.InferenceGatewayMetricsPrometheus.Port:type_name -> google.protobuf.Int32Value
+	144, // 231: hashicorp.consul.internal.configentry.InferenceGatewayTracing.OTLP:type_name -> hashicorp.consul.internal.configentry.InferenceGatewayOTLPExport
+	32,  // 232: hashicorp.consul.internal.configentry.ServiceResolver.SubsetsEntry.value:type_name -> hashicorp.consul.internal.configentry.ServiceResolverSubset
+	34,  // 233: hashicorp.consul.internal.configentry.ServiceResolver.FailoverEntry.value:type_name -> hashicorp.consul.internal.configentry.ServiceResolverFailover
+	88,  // 234: hashicorp.consul.internal.configentry.BoundAPIGateway.ServicesEntry.value:type_name -> hashicorp.consul.internal.configentry.ListOfResourceReference
+	15,  // 235: hashicorp.consul.internal.configentry.ConfigEntryService.GetResolvedExportedServices:input_type -> hashicorp.consul.internal.configentry.GetResolvedExportedServicesRequest
+	19,  // 236: hashicorp.consul.internal.configentry.ConfigEntryService.GetImportedServices:input_type -> hashicorp.consul.internal.configentry.GetImportedServicesRequest
+	16,  // 237: hashicorp.consul.internal.configentry.ConfigEntryService.GetResolvedExportedServices:output_type -> hashicorp.consul.internal.configentry.GetResolvedExportedServicesResponse
+	20,  // 238: hashicorp.consul.internal.configentry.ConfigEntryService.GetImportedServices:output_type -> hashicorp.consul.internal.configentry.GetImportedServicesResponse
+	237, // [237:239] is the sub-list for method output_type
+	235, // [235:237] is the sub-list for method input_type
+	235, // [235:235] is the sub-list for extension type_name
+	235, // [235:235] is the sub-list for extension extendee
+	0,   // [0:235] is the sub-list for field type_name
 }
 
 func init() { file_private_pbconfigentry_config_entry_proto_init() }
@@ -11687,7 +11749,7 @@ func file_private_pbconfigentry_config_entry_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_private_pbconfigentry_config_entry_proto_rawDesc), len(file_private_pbconfigentry_config_entry_proto_rawDesc)),
 			NumEnums:      15,
-			NumMessages:   156,
+			NumMessages:   157,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

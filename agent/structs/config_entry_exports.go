@@ -33,6 +33,10 @@ func (e *ExportedServicesConfigEntry) GetHash() uint64 {
 	return e.Hash
 }
 
+// maxExportedSubsets bounds the subsets one exported service can advertise, to
+// limit the size of the peering metadata sent to every consuming peer.
+const maxExportedSubsets = 64
+
 // ExportedService manages the exporting of a service in the local partition to
 // other partitions.
 type ExportedService struct {
@@ -44,6 +48,20 @@ type ExportedService struct {
 
 	// Consumers is a list of downstream consumers of the service to be exported.
 	Consumers []ServiceConsumer `json:",omitempty"`
+
+	// Subsets lists the service-resolver subsets of the exported service to
+	// advertise to peer consumers. A subset named "*" advertises every subset
+	// the service's resolver defines. Names the resolver does not define are
+	// accepted but are not advertised. Requires the peering-subset-failover
+	// feature gate.
+	Subsets []ExportedServiceSubset `json:",omitempty"`
+}
+
+// ExportedServiceSubset names a service-resolver subset to advertise to peer
+// consumers.
+type ExportedServiceSubset struct {
+	// Name is the subset name, or "*" for every subset the resolver defines.
+	Name string `json:",omitempty"`
 }
 
 // ServiceConsumer represents a downstream consumer of the service to be exported.
@@ -124,6 +142,9 @@ func (e *ExportedServicesConfigEntry) validateServices() error {
 		if len(svc.Consumers) == 0 {
 			return fmt.Errorf("Services[%d]: must have at least one consumer", i)
 		}
+		if err := validateExportedSubsets(svc); err != nil {
+			return fmt.Errorf("Services[%d]: %w", i, err)
+		}
 		for j, consumer := range svc.Consumers {
 			count := 0
 			if consumer.Peer != "" {
@@ -147,6 +168,50 @@ func (e *ExportedServicesConfigEntry) validateServices() error {
 		}
 	}
 	return nil
+}
+
+// validateExportedSubsets checks the Subsets advertised for one exported service.
+func validateExportedSubsets(svc ExportedService) error {
+	if len(svc.Subsets) == 0 {
+		return nil
+	}
+	if svc.Name == WildcardSpecifier {
+		return fmt.Errorf("Subsets cannot be set on a wildcard service")
+	}
+	if len(svc.Subsets) > maxExportedSubsets {
+		return fmt.Errorf("Subsets must contain at most %d entries", maxExportedSubsets)
+	}
+	seen := make(map[string]struct{}, len(svc.Subsets))
+	for j, subset := range svc.Subsets {
+		if subset.Name == "" {
+			return fmt.Errorf("Subsets[%d]: Name cannot be empty", j)
+		}
+		if _, dup := seen[subset.Name]; dup {
+			return fmt.Errorf("Subsets[%d]: %q is listed more than once", j, subset.Name)
+		}
+		seen[subset.Name] = struct{}{}
+		if subset.Name == WildcardSpecifier {
+			if len(svc.Subsets) > 1 {
+				return fmt.Errorf("Subsets[%d]: %q must be the only entry", j, WildcardSpecifier)
+			}
+			continue
+		}
+		if err := validateServiceSubset(subset.Name); err != nil {
+			return fmt.Errorf("Subsets[%d]: %q is invalid: %v", j, subset.Name, err)
+		}
+	}
+	return nil
+}
+
+// UsesPeeringSubsets reports whether any exported service advertises subsets,
+// which requires the peering-subset-failover feature gate.
+func (e *ExportedServicesConfigEntry) UsesPeeringSubsets() bool {
+	for _, svc := range e.Services {
+		if len(svc.Subsets) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *ExportedServicesConfigEntry) CanRead(authz acl.Authorizer) error {
