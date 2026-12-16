@@ -1,0 +1,114 @@
+# Copyright IBM Corp. 2024, 2026
+# SPDX-License-Identifier: BUSL-1.1
+
+# Labels Dependabot PRs and selectively auto-approves and auto-merges them.
+# This file is kept identical in hashicorp/consul (CE) and hashicorp/consul-enterprise
+# (ENT) so that CE -> ENT syncs apply cleanly; repo-specific behavior is gated on
+# github.repository.
+#
+#   - PATCH updates → auto-approved + auto-merged in CE and ENT (bug-fixes only)
+#   - MINOR updates → auto-approved + auto-merged in ENT only. CE CI cannot build ENT-only
+#                     code, so in CE a human reviews them (the CE -> ENT sync would
+#                     otherwise surface breakages late)
+#   - MAJOR updates → no automation, require human review (breaking changes likely)
+#
+# Backport labels: backport/2.1 targets release/2.1.x in the PR's own repo (CE release
+# branches are synced to ENT), backport/ent/1.21 targets the ENT-only release/1.21.x.
+#
+# Why MERGE_APPROVE_TOKEN instead of GITHUB_TOKEN?
+#   CODEOWNERS (*) requires a review from @hashicorp/consul-selfmanage-maintainers
+#   and @hashicorp/team-consul-core on every PR. GitHub does not count a
+#   GITHUB_TOKEN approval toward CODEOWNERS branch-protection requirements — only
+#   a PAT/App token whose identity belongs to one of those teams satisfies the gate.
+#   MERGE_APPROVE_TOKEN is scoped to such a bot identity (same pattern used in
+#   bot-auto-approve.yaml).
+#
+# Why remove team review requests?
+#   CODEOWNERS auto-requests both teams as reviewers the moment a PR is opened.
+#   Even after the bot approves, those pending requests remain in the "required"
+#   list and block auto-merge from firing. Removing them after approval clears
+#   the blocker without bypassing the approval itself.
+
+name: Dependabot Auto-Approve
+
+on: pull_request_target
+
+permissions:
+  contents: write       # needed for auto-merge
+  pull-requests: write  # needed for approval + labelling
+
+jobs:
+  dependabot-auto-approve:
+    runs-on: ubuntu-latest
+    # Check the PR author rather than github.actor: the actor is whoever triggered this
+    # run, which can be dependabot[bot] on a PR that Dependabot did not open.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      # For grouped PRs, fetch-metadata reports the HIGHEST update type in the group
+      # (e.g. a group containing both patch and minor deps → "minor").
+      - name: Decide labels and automation
+        id: policy
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          REPO: ${{ github.repository }}
+        run: |
+          backports="backport/2.1,backport/ent/1.21"
+          case "$UPDATE_TYPE" in
+            version-update:semver-patch) labels="patch,pr/no-changelog,$backports"; auto=true ;;
+            version-update:semver-minor)
+              labels="minor,pr/no-changelog,$backports"
+              if [[ "$REPO" == "hashicorp/consul-enterprise" ]]; then auto=true; else auto=false; fi ;;
+            # Major updates get a changelog entry from dependabot-major-changelog.yml.
+            version-update:semver-major) labels="major,$backports"; auto=false ;;
+            *) labels=""; auto=false ;;
+          esac
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "auto=$auto" >> "$GITHUB_OUTPUT"
+
+      # Labels must already exist in the repo (create once via Settings → Labels).
+      - name: Apply labels
+        if: steps.policy.outputs.labels != ''
+        run: gh pr edit "$PR_URL" --add-label "$LABELS"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          LABELS: ${{ steps.policy.outputs.labels }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Approve using the bot token so the approval satisfies the CODEOWNERS
+      # branch-protection requirement.
+      - name: Approve
+        if: steps.policy.outputs.auto == 'true'
+        run: gh pr review --approve "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.MERGE_APPROVE_TOKEN }}
+
+      # The API requires the "reviewers" field even when empty, so send a JSON body.
+      - name: Remove CODEOWNERS team review requests
+        if: steps.policy.outputs.auto == 'true'
+        run: |
+          echo '{"reviewers":[],"team_reviewers":["consul-selfmanage-maintainers","team-consul-core"]}' \
+            | gh api \
+              --method DELETE \
+              "repos/$REPO/pulls/$PR_NUMBER/requested_reviewers" \
+              --input -
+        env:
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.MERGE_APPROVE_TOKEN }}
+
+      # Auto-merge once all required CI checks pass. Uses squash so the git history
+      # stays clean.
+      - name: Enable auto-merge
+        if: steps.policy.outputs.auto == 'true'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.MERGE_APPROVE_TOKEN }}

@@ -1,6 +1,10 @@
 # Copyright (c) HashiCorp, Inc.
 # SPDX-License-Identifier: BUSL-1.1
 
+# CE owns upgrades of every dependency shared with Consul Enterprise. Merged upgrades
+# reach ENT through the CE -> ENT sync, so ENT's Dependabot only upgrades ENT-only
+# modules. Labelling, auto-merge and major-version changelog entries are handled by
+# dependabot-label-and-auto-approve.yml and dependabot-major-changelog.yml.
 version: 2
 updates:
 - package-ecosystem: gomod
@@ -10,8 +14,27 @@ updates:
     - "go"
     - "dependencies"
     - "pr/no-changelog"
+    - "backport/2.1"
+    - "backport/ent/1.21"
   schedule:
-    interval: daily
+    interval: weekly
+    day: wednesday
+  # Group dependencies to reduce PR noise.
+  # Patch updates (bug-fixes, low risk) → one combined PR.
+  # Minor updates (new features, medium risk) → one combined PR.
+  # Major updates are intentionally left ungrouped so each gets its own PR
+  # and receives dedicated human review (breaking changes are likely).
+  groups:
+    go-patch-updates:
+      update-types:
+        - "patch"
+    go-minor-updates:
+      update-types:
+        - "minor"
+  commit-message:
+    prefix: "chore(deps)"
+    include: "scope"
+
 - package-ecosystem: github-actions
   open-pull-requests-limit: 5
   directory: /
@@ -19,5 +42,19 @@ updates:
     - "github_actions"
     - "dependencies"
     - "pr/no-changelog"
+    - "backport/2.1"
+    - "backport/ent/1.21"
+  # Monthly cadence: Actions change very slowly; monthly is sufficient and
+  # avoids burning CI minutes on near-empty update checks.
   schedule:
-    interval: daily
+    interval: monthly
+  # Group all GitHub Actions updates (patch + minor) into one PR.
+  # Actions rarely have breaking changes for patch/minor bumps.
+  groups:
+    github-actions-all-updates:
+      update-types:
+        - "patch"
+        - "minor"
+  commit-message:
+    prefix: "chore(deps)"
+    include: "scope"
