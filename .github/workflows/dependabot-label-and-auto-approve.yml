@@ -1,0 +1,119 @@
+# Copyright IBM Corp. 2024, 2026
+# SPDX-License-Identifier: BUSL-1.1
+
+# Selectively auto-approves and auto-merges Dependabot PRs in Consul CE.
+# Mirrors the policy used in consul-enterprise so both codebases pick up
+# dependency updates at the same pace, independently of each other:
+#   - PATCH updates → labelled, auto-approved and auto-merged (gated by CI)
+#   - MINOR updates → labelled, auto-approved and auto-merged (gated by CI)
+#   - MAJOR updates → labelled only; a human must review and approve
+#
+# Why MERGE_APPROVE_TOKEN instead of GITHUB_TOKEN?
+#   1. CODEOWNERS (*) requires a review from @hashicorp/consul-selfmanage-maintainers
+#      and @hashicorp/team-consul-core. A GITHUB_TOKEN approval does not count
+#      toward CODEOWNERS; a token whose identity belongs to those teams does
+#      (same pattern as bot-auto-approve.yaml).
+#   2. Events caused by GITHUB_TOKEN do not start other workflows. If the merge
+#      were done with GITHUB_TOKEN, ce-merge-trigger.yml would never fire.
+#
+# Workflows triggered by Dependabot only receive *Dependabot* secrets, so
+# MERGE_APPROVE_TOKEN must exist under Settings → Secrets → Dependabot.
+#
+# Backport label: only CE-active release lines (.release/versions.hcl) are
+# labelled. backport/ent/* is deliberately NOT added: consul-enterprise runs
+# its own Dependabot and handles its own release branches.
+
+name: Dependabot Auto-Approve
+
+on: pull_request_target
+
+permissions:
+  contents: write       # needed for auto-merge
+  pull-requests: write  # needed for approval + labelling
+  issues: write         # needed to create the semver labels if missing
+
+jobs:
+  dependabot-auto-approve:
+    runs-on: ubuntu-latest
+    # Only for PRs authored by Dependabot itself (not merely re-run by it).
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'hashicorp/consul'
+
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      # Make sure the semver labels exist so `gh pr edit --add-label` cannot fail.
+      - name: Ensure semver labels exist
+        run: |
+          gh label create patch --repo "$REPO" --color "c2e0c6" --description "Dependabot patch update" 2>/dev/null || true
+          gh label create minor --repo "$REPO" --color "fbca04" --description "Dependabot minor update" 2>/dev/null || true
+          gh label create major --repo "$REPO" --color "d93f0b" --description "Dependabot major update" 2>/dev/null || true
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # pr/no-changelog is already applied by .github/dependabot.yml. For major
+      # updates dependabot-major-changelog.yml still adds .changelog/<PR>.txt.
+      - name: Label as patch
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr edit "$PR_URL" --add-label "patch,pr/no-changelog,backport/2.1"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Label as minor
+        if: steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr edit "$PR_URL" --add-label "minor,pr/no-changelog,backport/2.1"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Label as major
+        if: steps.metadata.outputs.update-type == 'version-update:semver-major'
+        run: gh pr edit "$PR_URL" --add-label "major,pr/no-changelog,backport/2.1"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Approve patch/minor updates
+        if: |
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr review --approve "$PR_URL" --body "Auto-approved Dependabot ${UPDATE_TYPE#version-update:semver-} update"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          GH_TOKEN: ${{ secrets.MERGE_APPROVE_TOKEN }}
+
+      # CODEOWNERS auto-requests both teams as reviewers. Those pending requests
+      # keep auto-merge from firing even after the bot approval, so clear them.
+      - name: Remove CODEOWNERS team review requests
+        if: |
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: |
+          echo '{"reviewers":[],"team_reviewers":["consul-selfmanage-maintainers","team-consul-core"]}' \
+            | gh api \
+              --method DELETE \
+              "repos/$REPO/pulls/$PR_NUMBER/requested_reviewers" \
+              --input -
+        env:
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.MERGE_APPROVE_TOKEN }}
+
+      # Squash-merge once all required checks pass. The merge is performed as
+      # the MERGE_APPROVE_TOKEN identity, so ce-merge-trigger.yml still runs.
+      - name: Enable auto-merge for patch/minor updates
+        if: |
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.MERGE_APPROVE_TOKEN }}
+
+      # Major updates: nothing else — a human must review and approve.

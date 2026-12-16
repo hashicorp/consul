@@ -1,0 +1,86 @@
+# Copyright IBM Corp. 2024, 2026
+# SPDX-License-Identifier: BUSL-1.1
+
+# For every Dependabot PR that is a MAJOR version bump in Consul CE:
+#   1. Detects the update type via dependabot/fetch-metadata.
+#   2. Writes a CE changelog entry .changelog/<PR>.txt (no leading underscore:
+#      underscore-prefixed files are enterprise-only notes) describing the
+#      dependency, old version and new version, in the same format that
+#      consul-enterprise uses, so both release notes read the same.
+#   3. Pushes that file onto the Dependabot PR branch via the GitHub Contents
+#      API — no code checkout, PR code is never executed.
+#
+# The commit is made with MERGE_APPROVE_TOKEN (not GITHUB_TOKEN) so that CI
+# runs again on the new head commit and required checks are reported on it.
+# That push re-triggers this workflow; the second run sees identical content
+# and does nothing.
+#
+# Workflows triggered by Dependabot only receive *Dependabot* secrets, so
+# MERGE_APPROVE_TOKEN must exist under Settings → Secrets → Dependabot.
+
+name: Dependabot Major Version Changelog
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  add-major-changelog:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'hashicorp/consul'
+
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Create major version changelog via GitHub API
+        if: steps.metadata.outputs.update-type == 'version-update:semver-major'
+        env:
+          PR_NUMBER:   ${{ github.event.pull_request.number }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          DEP_NAMES:   ${{ steps.metadata.outputs.dependency-names }}
+          FROM_VER:    ${{ steps.metadata.outputs.previous-version }}
+          TO_VER:      ${{ steps.metadata.outputs.new-version }}
+          GH_TOKEN:    ${{ secrets.MERGE_APPROVE_TOKEN }}
+        run: |
+          set -euo pipefail
+          FILE_PATH=".changelog/${PR_NUMBER}.txt"
+
+          # %s keeps externally-sourced names/versions as plain data.
+          FILE_CONTENT=$(printf '```release-note:improvement\nchore: Update of %s from %s to %s\n```\n' \
+            "$DEP_NAMES" "$FROM_VER" "$TO_VER")
+
+          # Portable base64 (no GNU-only -w 0).
+          CONTENT_B64=$(printf '%s' "$FILE_CONTENT" | base64 | tr -d '\n')
+
+          EXISTING=$(gh api "repos/${GITHUB_REPOSITORY}/contents/${FILE_PATH}?ref=${PR_HEAD_REF}" 2>/dev/null || true)
+          EXISTING_SHA=$(printf '%s' "$EXISTING" | jq -r '.sha // empty' 2>/dev/null || true)
+          EXISTING_B64=$(printf '%s' "$EXISTING" | jq -r '.content // empty' 2>/dev/null | tr -d '\n' || true)
+
+          if [[ -n "$EXISTING_SHA" && "$EXISTING_B64" == "$CONTENT_B64" ]]; then
+            echo "Changelog ${FILE_PATH} already up to date on ${PR_HEAD_REF}; nothing to do."
+            exit 0
+          fi
+
+          args=(
+            --method PUT
+            --raw-field "content=${CONTENT_B64}"
+            --raw-field "branch=${PR_HEAD_REF}"
+          )
+          if [[ -n "$EXISTING_SHA" ]]; then
+            args+=(--raw-field "message=chore(deps): update major version changelog for PR #${PR_NUMBER}"
+                   --raw-field "sha=${EXISTING_SHA}")
+          else
+            args+=(--raw-field "message=chore(deps): add major version changelog for PR #${PR_NUMBER}")
+          fi
+
+          gh api "repos/${GITHUB_REPOSITORY}/contents/${FILE_PATH}" "${args[@]}"
+          echo "Wrote ${FILE_PATH}:"
+          printf '%s\n' "$FILE_CONTENT"
