@@ -816,20 +816,12 @@ func (c *CheckUDP) check() {
 	}
 
 	if n != len(c.Message) {
+		shortErr := fmt.Errorf("short write: wrote %d of %d bytes", n, len(c.Message))
 		c.Logger.Warn("Check socket short write",
 			"check", c.CheckID.String(),
-			"error", err,
+			"error", shortErr,
 		)
-		c.StatusHandler.updateCheck(c.CheckID, api.HealthCritical, err.Error())
-		return
-	}
-
-	if err != nil {
-		c.Logger.Warn("Check socket write failed",
-			"check", c.CheckID.String(),
-			"error", err,
-		)
-		c.StatusHandler.updateCheck(c.CheckID, api.HealthCritical, err.Error())
+		c.StatusHandler.updateCheck(c.CheckID, api.HealthCritical, shortErr.Error())
 		return
 	}
 	_, err = bufio.NewReader(conn).Read(make([]byte, 1))
