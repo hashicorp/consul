@@ -186,16 +186,16 @@ func TestTracker_EnsureConnectedDisconnected(t *testing.T) {
 		_, err := tracker.Connected(peerID)
 		require.NoError(t, err)
 
+		// DisconnectTime is cleared on re-connect.
 		expect := Status{
-			Connected:      true,
-			LastAck:        lastSuccess,
-			DisconnectTime: &time.Time{},
-			// DisconnectTime gets cleared on re-connect.
+			Connected: true,
+			LastAck:   lastSuccess,
 		}
 
 		status, ok := tracker.StreamStatus(peerID)
 		require.True(t, ok)
 		require.Equal(t, expect, status)
+		require.True(t, tracker.IsHealthy(status))
 	})
 
 	testutil.RunStep(t, "delete", func(t *testing.T) {
@@ -274,6 +274,7 @@ func TestMutableStatus_TrackConnected(t *testing.T) {
 	s := MutableStatus{
 		Status: Status{
 			Connected:              false,
+			NeverConnected:         true,
 			DisconnectTime:         ptr(time.Now()),
 			DisconnectErrorMessage: "disconnected",
 		},
@@ -282,7 +283,8 @@ func TestMutableStatus_TrackConnected(t *testing.T) {
 
 	require.True(t, s.IsConnected())
 	require.True(t, s.Connected)
-	require.Equal(t, &time.Time{}, s.DisconnectTime)
+	require.False(t, s.NeverConnected)
+	require.Nil(t, s.DisconnectTime)
 	require.Empty(t, s.DisconnectErrorMessage)
 }
 
@@ -388,4 +390,72 @@ func TestTracker_DisconnectedIfCurrent(t *testing.T) {
 		status, _ := tracker.StreamStatus(aPeerID)
 		require.True(t, status.Connected)
 	})
+}
+
+// manualClock is a test clock that only moves when advanced.
+type manualClock struct{ now time.Time }
+
+func (c *manualClock) Now() time.Time          { return c.now }
+func (c *manualClock) Advance(d time.Duration) { c.now = c.now.Add(d) }
+
+// TestTracker_IsHealthy_ConnectionLifecycle drives the tracker through the calls the server makes for an accepting
+// stream (Connected), a dialing stream (Register, then Connected) and reconnects on the same leader. It checks
+// the value emitPeeringMetricsOnce would report for consul.peering.healthy.
+func TestTracker_IsHealthy_ConnectionLifecycle(t *testing.T) {
+	const timeout = 2 * time.Minute
+
+	newTracker := func() (*Tracker, *manualClock) {
+		clock := &manualClock{now: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)}
+		tracker := NewTracker(timeout)
+		// Set the clock before any status is created: each status copies the tracker's clock.
+		tracker.setClock(clock.Now)
+		return tracker, clock
+	}
+
+	// healthy mirrors the health calculation in emitPeeringMetricsOnce (agent/consul/leader_peering.go).
+	healthy := func(t *testing.T, tracker *Tracker) bool {
+		t.Helper()
+		status, ok := tracker.StreamStatus(aPeerID)
+		require.True(t, ok)
+		return !status.NeverConnected && tracker.IsHealthy(status)
+	}
+
+	t.Run("dialer: registered but never connected", func(t *testing.T) {
+		tracker, _ := newTracker()
+		_, err := tracker.Register(aPeerID)
+		require.NoError(t, err)
+		require.False(t, healthy(t, tracker))
+	})
+
+	for _, tc := range []struct {
+		name     string
+		register bool
+	}{
+		{name: "acceptor", register: false},
+		{name: "dialer", register: true},
+	} {
+		t.Run(tc.name+": connect and reconnect on the same tracker", func(t *testing.T) {
+			tracker, clock := newTracker()
+			if tc.register {
+				_, err := tracker.Register(aPeerID)
+				require.NoError(t, err)
+			}
+
+			for attempt := 0; attempt < 3; attempt++ {
+				_, err := tracker.Connected(aPeerID)
+				require.NoError(t, err)
+				require.True(t, healthy(t, tracker), "just connected, attempt %d", attempt)
+
+				clock.Advance(10 * time.Minute)
+				require.True(t, healthy(t, tracker), "still connected, attempt %d", attempt)
+
+				tracker.DisconnectedDueToError(aPeerID, "stream ended unexpectedly")
+				clock.Advance(timeout - time.Second)
+				require.True(t, healthy(t, tracker), "disconnected within the heartbeat timeout, attempt %d", attempt)
+
+				clock.Advance(2 * time.Second)
+				require.False(t, healthy(t, tracker), "disconnected past the heartbeat timeout, attempt %d", attempt)
+			}
+		})
+	}
 }

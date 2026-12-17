@@ -1,0 +1,1 @@
+peering: Fixed `consul.peering.healthy` reporting `0` on the dialing cluster while the peering is active, and on the accepting cluster after the peering stream reconnects.
