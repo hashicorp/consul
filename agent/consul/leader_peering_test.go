@@ -1116,8 +1116,9 @@ type cuttableTCPProxy struct {
 	ln     net.Listener
 	target string
 
-	mu    sync.Mutex
-	conns []net.Conn
+	mu       sync.Mutex
+	conns    []net.Conn
+	refusing bool
 }
 
 func newCuttableTCPProxy(t *testing.T, target string) *cuttableTCPProxy {
@@ -1149,6 +1150,12 @@ func (p *cuttableTCPProxy) serve() {
 			continue
 		}
 		p.mu.Lock()
+		if p.refusing {
+			p.mu.Unlock()
+			_ = src.Close()
+			_ = dst.Close()
+			continue
+		}
 		p.conns = append(p.conns, src, dst)
 		p.mu.Unlock()
 
@@ -1167,6 +1174,26 @@ func (p *cuttableTCPProxy) serve() {
 func (p *cuttableTCPProxy) Cut() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.cutLocked()
+}
+
+// CutAndRefuse closes all connections currently proxied and closes new ones as soon as they are accepted,
+// until Resume is called.
+func (p *cuttableTCPProxy) CutAndRefuse() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refusing = true
+	p.cutLocked()
+}
+
+// Resume makes the proxy forward new connections again after CutAndRefuse.
+func (p *cuttableTCPProxy) Resume() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refusing = false
+}
+
+func (p *cuttableTCPProxy) cutLocked() {
 	for _, c := range p.conns {
 		_ = c.Close()
 	}
@@ -1905,23 +1932,26 @@ func TestLeader_PeeringMetrics_HealthyOnDialerAndAfterReconnect(t *testing.T) {
 	assert.Equal(t, float32(1), peeringHealthyGauge(t, dialingServer, dialerSidePeeringID), "dialer, first connection")
 	assert.Equal(t, float32(1), peeringHealthyGauge(t, acceptingServer, acceptorSidePeeringID), "acceptor, first connection")
 
-	// Sever the stream and wait for both sides to notice and reconnect. Neither leader changes, so the accepting
-	// leader reuses its tracker entry for the new stream. Poll often: the disconnected window lasts only until
-	// the dialer's next retry.
-	proxy.Cut()
-	var dialerSawDisconnect, acceptorSawDisconnect, reconnected bool
-	deadline := time.Now().Add(30 * time.Second)
-	for time.Now().Before(deadline) && !reconnected {
-		ds := streamStatus(t, dialingServer, dialerSidePeeringID)
-		as := streamStatus(t, acceptingServer, acceptorSidePeeringID)
-		dialerSawDisconnect = dialerSawDisconnect || !ds.Connected
-		acceptorSawDisconnect = acceptorSawDisconnect || !as.Connected
-		reconnected = dialerSawDisconnect && acceptorSawDisconnect && ds.Connected && as.Connected
-		time.Sleep(10 * time.Millisecond)
-	}
-	require.True(t, dialerSawDisconnect, "dialing server never noticed the severed stream")
-	require.True(t, acceptorSawDisconnect, "accepting server never noticed the severed stream")
-	require.True(t, reconnected, "stream did not reconnect")
+	// Sever the stream and keep the link down until both sides have noticed. The dialer can redial within
+	// milliseconds (a peering write wakes the peering syncer, which redials without backoff), so a test that
+	// polls for a short disconnected window can miss it.
+	proxy.CutAndRefuse()
+	retry.Run(t, func(r *retry.R) {
+		require.False(r, streamStatus(r, dialingServer, dialerSidePeeringID).Connected, "dialer still connected")
+		require.False(r, streamStatus(r, acceptingServer, acceptorSidePeeringID).Connected, "acceptor still connected")
+	})
+
+	// Within the heartbeat timeout a disconnected peering is still reported as healthy.
+	assert.Equal(t, float32(1), peeringHealthyGauge(t, dialingServer, dialerSidePeeringID), "dialer, within grace period")
+	assert.Equal(t, float32(1), peeringHealthyGauge(t, acceptingServer, acceptorSidePeeringID), "acceptor, within grace period")
+
+	// Reconnect without a leader change on either side, so the accepting leader reuses its tracker entry for the
+	// new stream. Refused dials put the dialer into its retry backoff, so allow longer than the default timeout.
+	proxy.Resume()
+	retry.RunWith(retry.ThirtySeconds(), t, func(r *retry.R) {
+		require.True(r, streamStatus(r, dialingServer, dialerSidePeeringID).Connected, "dialer not reconnected")
+		require.True(r, streamStatus(r, acceptingServer, acceptorSidePeeringID).Connected, "acceptor not reconnected")
+	})
 
 	assert.Equal(t, float32(1), peeringHealthyGauge(t, dialingServer, dialerSidePeeringID), "dialer, after reconnect")
 	assert.Equal(t, float32(1), peeringHealthyGauge(t, acceptingServer, acceptorSidePeeringID), "acceptor, after reconnect")
