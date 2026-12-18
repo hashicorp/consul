@@ -2234,41 +2234,45 @@ func freeServiceVirtualIP(
 		return fmt.Errorf("failed service lookup for %q: %s", psn.ServiceName.Name, err)
 	}
 
-	// Don't deregister the virtual IP if at least one resolver/router/splitter config entry still
-	// references this service.
-	configEntryVIPKinds := []string{
-		structs.ServiceResolver,
-		structs.ServiceRouter,
-		structs.ServiceSplitter,
-		structs.ServiceDefaults,
-		structs.ServiceIntentions,
-	}
-	for _, kind := range configEntryVIPKinds {
-		_, entry, err := configEntryTxn(tx, nil, kind, psn.ServiceName.Name, &psn.ServiceName.EnterpriseMeta)
-		if err != nil {
-			return fmt.Errorf("failed config entry lookup for %s/%s: %s", kind, psn.ServiceName.Name, err)
+	// Config entries and terminating gateways only reference local services, so they
+	// must not retain the virtual IP of an imported service with the same name.
+	if psn.Peer == "" {
+		// Don't deregister the virtual IP if at least one resolver/router/splitter config entry still
+		// references this service.
+		configEntryVIPKinds := []string{
+			structs.ServiceResolver,
+			structs.ServiceRouter,
+			structs.ServiceSplitter,
+			structs.ServiceDefaults,
+			structs.ServiceIntentions,
 		}
-		if entry != nil {
-			return nil
-		}
-	}
-
-	// Don't deregister the virtual IP if at least one terminating gateway still references this service.
-	termGatewaySupported, err := terminatingGatewayVirtualIPsSupported(tx, nil)
-	if err != nil {
-		return err
-	}
-	if termGatewaySupported {
-		svcGateways, err := tx.Get(tableGatewayServices, indexService, psn.ServiceName)
-		if err != nil {
-			return fmt.Errorf("failed gateway lookup for %q: %s", psn.ServiceName.Name, err)
+		for _, kind := range configEntryVIPKinds {
+			_, entry, err := configEntryTxn(tx, nil, kind, psn.ServiceName.Name, &psn.ServiceName.EnterpriseMeta)
+			if err != nil {
+				return fmt.Errorf("failed config entry lookup for %s/%s: %s", kind, psn.ServiceName.Name, err)
+			}
+			if entry != nil {
+				return nil
+			}
 		}
 
-		for service := svcGateways.Next(); service != nil; service = svcGateways.Next() {
-			if svc, ok := service.(*structs.GatewayService); ok && svc != nil {
-				ignoreGateway := excludeGateway == nil || !svc.Gateway.Matches(*excludeGateway)
-				if ignoreGateway && svc.GatewayKind == structs.ServiceKindTerminatingGateway {
-					return nil
+		// Don't deregister the virtual IP if at least one terminating gateway still references this service.
+		termGatewaySupported, err := terminatingGatewayVirtualIPsSupported(tx, nil)
+		if err != nil {
+			return err
+		}
+		if termGatewaySupported {
+			svcGateways, err := tx.Get(tableGatewayServices, indexService, psn.ServiceName)
+			if err != nil {
+				return fmt.Errorf("failed gateway lookup for %q: %s", psn.ServiceName.Name, err)
+			}
+
+			for service := svcGateways.Next(); service != nil; service = svcGateways.Next() {
+				if svc, ok := service.(*structs.GatewayService); ok && svc != nil {
+					ignoreGateway := excludeGateway == nil || !svc.Gateway.Matches(*excludeGateway)
+					if ignoreGateway && svc.GatewayKind == structs.ServiceKindTerminatingGateway {
+						return nil
+					}
 				}
 			}
 		}

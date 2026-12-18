@@ -9538,6 +9538,144 @@ func generateUUID() ([]byte, string) {
 	return buf, uuid
 }
 
+func TestStateStore_DeleteService_ImportedVIPNotRetainedByLocalReferences(t *testing.T) {
+	originalBindAddrFunc := netutil.GetAgentBindAddrFunc
+	t.Cleanup(func() { netutil.GetAgentBindAddrFunc = originalBindAddrFunc })
+	netutil.GetAgentBindAddrFunc = netutil.GetMockGetAgentBindAddrFunc("0.0.0.0")
+
+	const (
+		service = "echo-2"
+		peer    = "dc2"
+	)
+	entMeta := structs.DefaultEnterpriseMetaInDefaultPartition()
+	localPSN := structs.PeeredServiceName{ServiceName: structs.NewServiceName(service, entMeta)}
+	importedPSN := structs.PeeredServiceName{Peer: peer, ServiceName: localPSN.ServiceName}
+
+	cases := map[string]func(t *testing.T, s *Store, idx uint64){
+		structs.ServiceDefaults: func(t *testing.T, s *Store, idx uint64) {
+			require.NoError(t, s.EnsureConfigEntry(idx, &structs.ServiceConfigEntry{
+				Kind:           structs.ServiceDefaults,
+				Name:           service,
+				Protocol:       "http",
+				EnterpriseMeta: *entMeta,
+			}))
+		},
+		structs.ServiceResolver: func(t *testing.T, s *Store, idx uint64) {
+			require.NoError(t, s.EnsureConfigEntry(idx, &structs.ServiceResolverConfigEntry{
+				Kind:           structs.ServiceResolver,
+				Name:           service,
+				EnterpriseMeta: *entMeta,
+			}))
+		},
+		structs.ServiceRouter: func(t *testing.T, s *Store, idx uint64) {
+			require.NoError(t, s.EnsureConfigEntry(idx, &structs.ServiceRouterConfigEntry{
+				Kind:           structs.ServiceRouter,
+				Name:           service,
+				EnterpriseMeta: *entMeta,
+			}))
+		},
+		structs.ServiceSplitter: func(t *testing.T, s *Store, idx uint64) {
+			require.NoError(t, s.EnsureConfigEntry(idx, &structs.ServiceSplitterConfigEntry{
+				Kind:           structs.ServiceSplitter,
+				Name:           service,
+				Splits:         []structs.ServiceSplit{{Weight: 100}},
+				EnterpriseMeta: *entMeta,
+			}))
+		},
+		structs.ServiceIntentions: func(t *testing.T, s *Store, idx uint64) {
+			require.NoError(t, s.EnsureConfigEntry(idx, &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: service,
+				Sources: []*structs.SourceIntention{
+					{Name: "web", Action: structs.IntentionActionAllow, EnterpriseMeta: *entMeta},
+				},
+				EnterpriseMeta: *entMeta,
+			}))
+		},
+		structs.TerminatingGateway: func(t *testing.T, s *Store, idx uint64) {
+			require.NoError(t, s.EnsureService(idx, "local-node", &structs.NodeService{
+				Kind:           structs.ServiceKindTerminatingGateway,
+				ID:             "gateway",
+				Service:        "gateway",
+				Port:           443,
+				EnterpriseMeta: *entMeta,
+			}))
+			require.NoError(t, s.EnsureConfigEntry(idx+1, &structs.TerminatingGatewayConfigEntry{
+				Kind:           structs.TerminatingGateway,
+				Name:           "gateway",
+				Services:       []structs.LinkedService{{Name: service, EnterpriseMeta: *entMeta}},
+				EnterpriseMeta: *entMeta,
+			}))
+		},
+	}
+
+	for name, createLocalReference := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := testStateStore(t)
+			setVirtualIPFlags(t, s)
+			require.NoError(t, s.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
+				Kind:           structs.ProxyDefaults,
+				Name:           structs.ProxyConfigGlobal,
+				Config:         map[string]interface{}{"protocol": "http"},
+				EnterpriseMeta: *entMeta,
+			}))
+			testRegisterNode(t, s, 2, "local-node")
+			testRegisterNodeOpts(t, s, 3, "peer-node", func(n *structs.Node) error {
+				n.PeerName = peer
+				return nil
+			})
+
+			require.NoError(t, s.EnsureService(10, "peer-node", &structs.NodeService{
+				ID:             service,
+				Service:        service,
+				Address:        "1.1.1.1",
+				Port:           8080,
+				PeerName:       peer,
+				EnterpriseMeta: *entMeta,
+				Connect:        structs.ServiceConnect{Native: true},
+			}))
+			importedVIP, err := s.VirtualIPForService(importedPSN)
+			require.NoError(t, err)
+			require.NotEmpty(t, importedVIP)
+
+			createLocalReference(t, s, 20)
+			localVIP, err := s.VirtualIPForService(localPSN)
+			require.NoError(t, err)
+			require.NotEmpty(t, localVIP)
+			require.NotEqual(t, localVIP, importedVIP)
+
+			require.NoError(t, s.DeleteService(30, "peer-node", service, entMeta, peer))
+
+			vip, err := s.VirtualIPForService(importedPSN)
+			require.NoError(t, err)
+			require.Empty(t, vip, "imported VIP must not be retained by a local %s", name)
+
+			vip, err = s.VirtualIPForService(localPSN)
+			require.NoError(t, err)
+			require.Equal(t, localVIP, vip, "local VIP must be unaffected")
+
+			_, importedVIPs, err := s.VirtualIPsForAllImportedServices(nil, *entMeta)
+			require.NoError(t, err)
+			require.Empty(t, importedVIPs, "deleted imported service must not remain a peered upstream")
+
+			// The local reference must still retain the local VIP once local instances are gone.
+			require.NoError(t, s.EnsureService(40, "local-node", &structs.NodeService{
+				ID:             service,
+				Service:        service,
+				Address:        "2.2.2.2",
+				Port:           8080,
+				EnterpriseMeta: *entMeta,
+				Connect:        structs.ServiceConnect{Native: true},
+			}))
+			require.NoError(t, s.DeleteService(41, "local-node", service, entMeta, ""))
+
+			vip, err = s.VirtualIPForService(localPSN)
+			require.NoError(t, err)
+			require.Equal(t, localVIP, vip, "local VIP must still be retained by the local %s", name)
+		})
+	}
+}
+
 func setVirtualIPFlags(t *testing.T, s *Store) {
 	require.NoError(t, s.SystemMetadataSet(0, &structs.SystemMetadataEntry{
 		Key:   structs.SystemMetadataVirtualIPsEnabled,
