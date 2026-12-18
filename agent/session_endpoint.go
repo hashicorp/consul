@@ -201,20 +201,14 @@ func (s *HTTPHandlers) SessionsForNode(resp http.ResponseWriter, req *http.Reque
 // This is for backwards compatibility. Prior to 1.7.0 users could create a session with no Checks
 // by passing an empty Checks field. Now the preferred field is session.NodeChecks.
 func fixupEmptySessionChecks(session *structs.Session) {
-	// If the Checks field contains an empty slice, empty out the default check that was provided to NodeChecks
-	if len(session.Checks) == 0 {
-		session.NodeChecks = make([]string, 0)
-		return
+	// An empty Checks field opts out of the default node check only.
+	defaultNodeCheck := len(session.NodeChecks) == 1 && session.NodeChecks[0] == string(structs.SerfCheckID)
+	if len(session.Checks) == 0 && (len(session.NodeChecks) == 0 || defaultNodeCheck) {
+		session.NodeChecks = []string{}
 	}
 
-	// If the checks field contains the default value, empty it out. Defer to what is in NodeChecks.
+	// Drop only the default Checks entry, even when NodeChecks is empty.
 	if len(session.Checks) == 1 && session.Checks[0] == structs.SerfCheckID {
-		session.Checks = nil
-		return
-	}
-
-	// If the NodeChecks field contains an empty slice, empty out the default check that was provided to Checks
-	if len(session.NodeChecks) == 0 {
 		session.Checks = nil
 	}
 }

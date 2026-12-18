@@ -397,6 +397,27 @@ func TestSessionCreate_NoCheck(t *testing.T) {
 	})
 }
 
+func TestFixupEmptySessionChecks_PreservesExplicitChecks(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		checks     []types.CheckID
+		nodeChecks []string
+	}{
+		{"null Checks", nil, []string{"app"}},
+		{"empty Checks", []types.CheckID{}, []string{"app"}},
+		{"empty NodeChecks", []types.CheckID{"app"}, []string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := structs.Session{Checks: tc.checks, NodeChecks: tc.nodeChecks}
+
+			fixupEmptySessionChecks(&session)
+
+			require.Equal(t, tc.checks, session.Checks)
+			require.Equal(t, tc.nodeChecks, session.NodeChecks)
+		})
+	}
+}
+
 func makeTestSession(t *testing.T, srv *HTTPHandlers) string {
 	t.Helper()
 	url := "/v1/session/create"

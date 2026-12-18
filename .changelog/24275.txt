@@ -1,0 +1,3 @@
+```release-note:bug
+http: Preserve named health checks when a session creation request includes an empty or null list in the other check field.
+```
