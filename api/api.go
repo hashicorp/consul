@@ -613,7 +613,7 @@ func SetupTLSConfig(tlsConfig *TLSConfig) (*tls.Config, error) {
 }
 
 func (c *Config) GenerateEnv() []string {
-	env := make([]string, 0, 10)
+	env := make([]string, 0, 13)
 
 	env = append(env,
 		fmt.Sprintf("%s=%s", HTTPAddrEnvName, c.Address),
@@ -625,7 +625,9 @@ func (c *Config) GenerateEnv() []string {
 		fmt.Sprintf("%s=%s", HTTPClientCert, c.TLSConfig.CertFile),
 		fmt.Sprintf("%s=%s", HTTPClientKey, c.TLSConfig.KeyFile),
 		fmt.Sprintf("%s=%s", HTTPTLSServerName, c.TLSConfig.Address),
-		fmt.Sprintf("%s=%t", HTTPSSLVerifyEnvName, !c.TLSConfig.InsecureSkipVerify))
+		fmt.Sprintf("%s=%t", HTTPSSLVerifyEnvName, !c.TLSConfig.InsecureSkipVerify),
+		fmt.Sprintf("%s=%s", HTTPNamespaceEnvName, c.Namespace),
+		fmt.Sprintf("%s=%s", HTTPPartitionEnvName, c.Partition))
 
 	if c.HttpAuth != nil {
 		env = append(env, fmt.Sprintf("%s=%s:%s", HTTPAuthEnvName, c.HttpAuth.Username, c.HttpAuth.Password))

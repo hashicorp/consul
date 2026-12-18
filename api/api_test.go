@@ -1187,6 +1187,8 @@ func TestAPI_GenerateEnv(t *testing.T) {
 		"CONSUL_CLIENT_KEY=",
 		"CONSUL_TLS_SERVER_NAME=",
 		"CONSUL_HTTP_SSL_VERIFY=false",
+		"CONSUL_NAMESPACE=",
+		"CONSUL_PARTITION=",
 		"CONSUL_HTTP_AUTH=",
 	}
 
@@ -1201,6 +1203,8 @@ func TestAPI_GenerateEnvHTTPS(t *testing.T) {
 		Token:     "test",
 		TokenFile: "test.file",
 		Scheme:    "https",
+		Namespace: "team-a",
+		Partition: "part-a",
 		TLSConfig: TLSConfig{
 			CAFile:             "/var/consul/ca.crt",
 			CAPath:             "/var/consul/ca.dir",
@@ -1226,6 +1230,8 @@ func TestAPI_GenerateEnvHTTPS(t *testing.T) {
 		"CONSUL_CLIENT_KEY=/var/consul/ssl/server.key",
 		"CONSUL_TLS_SERVER_NAME=127.0.0.1:8500",
 		"CONSUL_HTTP_SSL_VERIFY=true",
+		"CONSUL_NAMESPACE=team-a",
+		"CONSUL_PARTITION=part-a",
 		"CONSUL_HTTP_AUTH=user:password",
 	}
 
