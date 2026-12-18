@@ -1,0 +1,3 @@
+```release-note:bug
+http: `/v1/session/node/:node` and `/v1/health/node/:node` now accept a node ID, as documented, instead of returning an empty list.
+```
