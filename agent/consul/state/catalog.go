@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
@@ -520,6 +521,35 @@ func getNodeTxn(tx ReadTxn, nodeNameOrID string, entMeta *acl.EnterpriseMeta, pe
 		return node.(*structs.Node), nil
 	}
 	return nil, nil
+}
+
+// nodeNameTxn resolves a node name or ID to a node name, for tables that are
+// only indexed by node name. A node with that name takes precedence. The value
+// is returned unchanged if it is not the ID of a known node.
+func nodeNameTxn(tx ReadTxn, ws memdb.WatchSet, nodeNameOrID string, entMeta *acl.EnterpriseMeta, peerName string) (string, error) {
+	if _, err := uuid.ParseUUID(nodeNameOrID); err != nil {
+		return nodeNameOrID, nil
+	}
+
+	watchCh, byName, err := tx.FirstWatch(tableNodes, indexID, Query{
+		Value:          nodeNameOrID,
+		EnterpriseMeta: *entMeta,
+		PeerName:       peerName,
+	})
+	if err != nil {
+		return "", fmt.Errorf("node lookup failed: %s", err)
+	}
+	if byName != nil {
+		return nodeNameOrID, nil
+	}
+	// A node may be registered later with this value as its name.
+	ws.Add(watchCh)
+
+	node, err := getNodeIDTxn(tx, types.NodeID(nodeNameOrID), entMeta, peerName)
+	if err != nil || node == nil {
+		return nodeNameOrID, err
+	}
+	return node.Node, nil
 }
 
 func getNodeIDTxn(tx ReadTxn, id types.NodeID, entMeta *acl.EnterpriseMeta, peerName string) (*structs.Node, error) {
@@ -2521,7 +2551,7 @@ func getNodeCheckTxn(tx ReadTxn, nodeName string, checkID types.CheckID, entMeta
 
 // NodeChecks is used to retrieve checks associated with the
 // given node from the state store.
-func (s *Store) NodeChecks(ws memdb.WatchSet, nodeName string, entMeta *acl.EnterpriseMeta, peerName string) (uint64, structs.HealthChecks, error) {
+func (s *Store) NodeChecks(ws memdb.WatchSet, nodeNameOrID string, entMeta *acl.EnterpriseMeta, peerName string) (uint64, structs.HealthChecks, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -2531,6 +2561,11 @@ func (s *Store) NodeChecks(ws memdb.WatchSet, nodeName string, entMeta *acl.Ente
 
 	// Get the table index.
 	idx := catalogChecksMaxIndex(tx, entMeta, peerName)
+
+	nodeName, err := nodeNameTxn(tx, ws, nodeNameOrID, entMeta, peerName)
+	if err != nil {
+		return 0, nil, err
+	}
 
 	// Return the checks.
 	iter, err := catalogListChecksByNode(tx, Query{

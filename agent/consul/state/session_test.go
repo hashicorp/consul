@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/types"
+	"github.com/stretchr/testify/require"
 )
 
 func TestStateStore_SessionCreate_SessionGet(t *testing.T) {
@@ -1104,4 +1105,17 @@ func assertHealthCheckStatus(t *testing.T, s *Store, session *structs.Session, c
 	}
 
 	t.Fatalf("check %s, is not found", string(checkID))
+}
+
+func TestStateStore_NodeSessions_ByNodeID(t *testing.T) {
+	s := testStateStore(t)
+	nodeID := testUUID()
+	require.NoError(t, s.EnsureNode(1, &structs.Node{Node: "node1", ID: types.NodeID(nodeID)}))
+	session := &structs.Session{ID: testUUID(), Node: "node1", NodeChecks: []string{}}
+	require.NoError(t, s.SessionCreate(2, session))
+
+	_, sessions, err := s.NodeSessions(nil, nodeID, nil)
+	require.NoError(t, err)
+	require.Len(t, sessions, 1)
+	require.Equal(t, session.ID, sessions[0].ID)
 }
