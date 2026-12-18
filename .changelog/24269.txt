@@ -1,0 +1,3 @@
+```release-note:bug
+connect: Reject negative `num_retries`, `base_interval`, and `max_interval` values in jwt-provider remote JWKS retry policy validation, instead of passing them through to Envoy (where a negative `num_retries` became roughly 4.3 billion retries after the uint32 conversion).
+```

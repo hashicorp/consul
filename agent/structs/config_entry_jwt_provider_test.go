@@ -303,6 +303,56 @@ func TestJWTProviderConfigEntry_ValidateAndNormalize(t *testing.T) {
 			},
 			validateErr: "must set exactly one of: JWT location header, query param or cookie",
 		},
+		"invalid jwt-provider - remote jwks negative num retries": {
+			entry: &JWTProviderConfigEntry{
+				Kind: JWTProvider,
+				Name: "okta",
+				JSONWebKeySet: &JSONWebKeySet{
+					Remote: &RemoteJWKS{
+						URI: "https://example.com/.well-known/jwks.json",
+						RetryPolicy: &JWKSRetryPolicy{
+							NumRetries: -1,
+						},
+					},
+				},
+			},
+			validateErr: "retry policy num_retries must be greater than or equal to 0",
+		},
+		"invalid jwt-provider - remote jwks negative backoff base interval": {
+			entry: &JWTProviderConfigEntry{
+				Kind: JWTProvider,
+				Name: "okta",
+				JSONWebKeySet: &JSONWebKeySet{
+					Remote: &RemoteJWKS{
+						URI: "https://example.com/.well-known/jwks.json",
+						RetryPolicy: &JWKSRetryPolicy{
+							RetryPolicyBackOff: &RetryPolicyBackOff{
+								BaseInterval: -shortInterval,
+							},
+						},
+					},
+				},
+			},
+			validateErr: "retry policy backoff's BaseInterval cannot be negative",
+		},
+		"invalid jwt-provider - remote jwks negative backoff max interval": {
+			entry: &JWTProviderConfigEntry{
+				Kind: JWTProvider,
+				Name: "okta",
+				JSONWebKeySet: &JSONWebKeySet{
+					Remote: &RemoteJWKS{
+						URI: "https://example.com/.well-known/jwks.json",
+						RetryPolicy: &JWKSRetryPolicy{
+							RetryPolicyBackOff: &RetryPolicyBackOff{
+								BaseInterval: shortInterval,
+								MaxInterval:  -shortInterval,
+							},
+						},
+					},
+				},
+			},
+			validateErr: "retry policy backoff's MaxInterval cannot be negative",
+		},
 		"valid jwt-provider - with all possible fields": {
 			entry: &JWTProviderConfigEntry{
 				Kind:      JWTProvider,

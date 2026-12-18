@@ -280,10 +280,16 @@ func (ks *RemoteJWKS) Validate() error {
 		return fmt.Errorf("Remote JWKS URI is invalid: %w, uri: %s", err, ks.URI)
 	}
 
-	if ks.RetryPolicy != nil && ks.RetryPolicy.RetryPolicyBackOff != nil {
-		err := ks.RetryPolicy.RetryPolicyBackOff.Validate()
-		if err != nil {
-			return err
+	if ks.RetryPolicy != nil {
+		if ks.RetryPolicy.NumRetries < 0 {
+			return fmt.Errorf("retry policy num_retries must be greater than or equal to 0")
+		}
+
+		if ks.RetryPolicy.RetryPolicyBackOff != nil {
+			err := ks.RetryPolicy.RetryPolicyBackOff.Validate()
+			if err != nil {
+				return err
+			}
 		}
 	}
 
@@ -433,6 +439,13 @@ type RetryPolicyBackOff struct {
 }
 
 func (r *RetryPolicyBackOff) Validate() error {
+	if r.BaseInterval < 0 {
+		return fmt.Errorf("retry policy backoff's BaseInterval cannot be negative")
+	}
+
+	if r.MaxInterval < 0 {
+		return fmt.Errorf("retry policy backoff's MaxInterval cannot be negative")
+	}
 
 	if (r.MaxInterval != 0) && (r.BaseInterval > r.MaxInterval) {
 		return fmt.Errorf("retry policy backoff's MaxInterval should be greater or equal to BaseInterval")
