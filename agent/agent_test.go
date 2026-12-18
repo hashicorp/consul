@@ -4350,6 +4350,42 @@ func TestAgent_ReloadConfigTLSConfigFailure(t *testing.T) {
 	assertDeepEqual(t, expectedCaPoolByFile, tlsConf.ClientCAs, cmpCertPool)
 }
 
+func TestAgent_ReloadConfigTLSConfigFailureKeepsServicesChecksAndMetadata(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	dataDir := testutil.TempDir(t, "agent") // we manage the data dir
+	hcl := `
+		data_dir = "` + dataDir + `"
+		node_meta { rack = "r1" }
+		service = {
+			id = "web"
+			name = "web"
+			port = 8080
+			check = {
+				id = "web-ttl"
+				ttl = "30s"
+			}
+		}
+	`
+	a := NewTestAgent(t, hcl)
+	defer a.Shutdown()
+
+	// verify_incoming without a CA makes the TLS update fail.
+	hcl += `
+		verify_incoming = true
+	`
+	c := TestConfig(testutil.Logger(t), config.FileSource{Name: t.Name(), Format: "hcl", Data: hcl})
+	err := a.reloadConfigInternal(c)
+	require.ErrorContains(t, err, "Failed reloading tls configuration")
+
+	require.NotNil(t, a.State.Service(structs.NewServiceID("web", nil)))
+	require.NotNil(t, a.State.Check(structs.NewCheckID("web-ttl", nil)))
+	require.Equal(t, "r1", a.State.Metadata()["rack"])
+}
+
 func TestAgent_ReloadConfig_XDSUpdateRateLimit(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")

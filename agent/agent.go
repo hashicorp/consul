@@ -4344,6 +4344,12 @@ func (a *Agent) reloadConfigInternal(newCfg *config.RuntimeConfig) error {
 	// they are recreated.
 	snap := a.snapshotCheckState()
 
+	// Apply TLS first: it can fail on a bad cert or key file, and failing here
+	// leaves the running services, checks, metadata and tokens untouched.
+	if err := a.tlsConfigurator.Update(newCfg.TLS); err != nil {
+		return fmt.Errorf("Failed reloading tls configuration: %s", err)
+	}
+
 	// First unload all checks, services, and metadata. This lets us begin the reload
 	// with a clean slate.
 	if err := a.unloadServices(); err != nil {
@@ -4358,10 +4364,6 @@ func (a *Agent) reloadConfigInternal(newCfg *config.RuntimeConfig) error {
 	// to ensure the correct tokens are available for attaching to
 	// the checks and service registrations.
 	a.tokens.Load(newCfg.ACLTokens, a.logger)
-
-	if err := a.tlsConfigurator.Update(newCfg.TLS); err != nil {
-		return fmt.Errorf("Failed reloading tls configuration: %s", err)
-	}
 
 	// Reload service/check definitions and metadata.
 	if err := a.loadServices(newCfg, snap); err != nil {
