@@ -303,15 +303,23 @@ func (s *Store) SessionGet(ws memdb.WatchSet,
 // NodeSessions returns a set of active sessions associated
 // with the given node ID. The returned index is the highest
 // index seen from the result set.
-func (s *Store) NodeSessions(ws memdb.WatchSet, nodeID string, entMeta *acl.EnterpriseMeta) (uint64, structs.Sessions, error) {
+func (s *Store) NodeSessions(ws memdb.WatchSet, nodeNameOrID string, entMeta *acl.EnterpriseMeta) (uint64, structs.Sessions, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
 	// Get the table index.
 	idx := maxIndexTxnSessions(tx, entMeta)
 
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	nodeName, err := nodeNameTxn(tx, ws, nodeNameOrID, entMeta, structs.DefaultPeerKeyword)
+	if err != nil {
+		return 0, nil, err
+	}
+
 	// Get all of the sessions which belong to the node
-	result, err := nodeSessionsTxn(tx, ws, nodeID, entMeta)
+	result, err := nodeSessionsTxn(tx, ws, nodeName, entMeta)
 	if err != nil {
 		return 0, nil, err
 	}

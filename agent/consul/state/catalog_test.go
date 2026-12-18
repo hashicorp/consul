@@ -9555,3 +9555,26 @@ func assertDeepEqual(t *testing.T, x, y interface{}, opts ...cmp.Option) {
 		t.Fatalf("assertion failed: values are not equal\n--- expected\n+++ actual\n%v", diff)
 	}
 }
+
+func TestStateStore_NodeChecks_ByNodeID(t *testing.T) {
+	s := testStateStore(t)
+	nodeID, err := uuid.GenerateUUID()
+	require.NoError(t, err)
+	require.NoError(t, s.EnsureNode(1, &structs.Node{Node: "node1", ID: types.NodeID(nodeID)}))
+	testRegisterCheck(t, s, 2, "node1", "", "check1", api.HealthPassing)
+
+	ws := memdb.NewWatchSet()
+	_, checks, err := s.NodeChecks(ws, nodeID, nil, "")
+	require.NoError(t, err)
+	require.Len(t, checks, 1)
+	require.Equal(t, types.CheckID("check1"), checks[0].CheckID)
+
+	testRegisterCheck(t, s, 3, "node1", "", "check2", api.HealthPassing)
+	require.True(t, watchFired(ws))
+
+	// A node whose name is that ID takes precedence.
+	require.NoError(t, s.EnsureNode(4, &structs.Node{Node: nodeID}))
+	_, checks, err = s.NodeChecks(nil, nodeID, nil, "")
+	require.NoError(t, err)
+	require.Empty(t, checks)
+}
