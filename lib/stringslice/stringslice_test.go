@@ -83,6 +83,12 @@ func TestEqualMapKeys(t *testing.T) {
 		{[]string{"b", "a"}, map[string]int{"c": 1, "a": 1, "b": 1}, false},
 		{[]string{"b", "a"}, map[string]int{"c": 1, "a": 1, "b": 1}, false},
 		{[]string{"b", "a", "c"}, map[string]int{"a": 1, "b": 1}, false},
+		// a repeated element must not stand in for a map key the slice never names
+		{[]string{"x", "x"}, map[string]int{"x": 1, "y": 1}, false},
+		{[]string{"x", "y", "x"}, map[string]int{"x": 1, "y": 1, "z": 1}, false},
+		// and a repeated element must not make a slice match a shorter map either
+		{[]string{"x", "x"}, map[string]int{"x": 1}, false},
+		{[]string{"x", "y", "y"}, map[string]int{"x": 1, "y": 1}, false},
 	} {
 		got := EqualMapKeys(tc.a, tc.b)
 		require.Equal(t, tc.same, got)

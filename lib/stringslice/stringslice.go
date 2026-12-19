@@ -87,10 +87,18 @@ func EqualMapKeys[V any](a []string, b map[string]V) bool {
 	if len(a) != len(b) {
 		return false
 	}
+	// Equal lengths are not enough on their own: a repeated element would pass the
+	// membership check below twice and stand in for a map key the slice never names,
+	// so the element has to be one the slice has not already accounted for.
+	seen := make(map[string]struct{}, len(a))
 	for _, ip := range a {
 		if _, ok := b[ip]; !ok {
 			return false
 		}
+		if _, dup := seen[ip]; dup {
+			return false
+		}
+		seen[ip] = struct{}{}
 	}
 	return true
 }
