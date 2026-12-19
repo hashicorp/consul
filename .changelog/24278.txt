@@ -1,0 +1,3 @@
+```release-note:bug
+connect: apply a service's manual virtual IP assignment when the recorded set differs only by a repeated entry
+```
