@@ -40,16 +40,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           PR_NUMBER=$(cat coverage-data/pr-number.txt 2>/dev/null || echo "")
           TOTAL=$(cat coverage-data/coverage-total.txt 2>/dev/null || echo "")
-          RUN_ID=$(cat coverage-data/run-id.txt 2>/dev/null || echo "${{ github.event.workflow_run.id }}")
           PATCH=$(cat coverage-data/patch.txt 2>/dev/null || echo "")
           PATCH_COVD=$(cat coverage-data/patch-covered.txt 2>/dev/null || echo "")
           PATCH_COVB=$(cat coverage-data/patch-coverable.txt 2>/dev/null || echo "")
 
           if [ -z "$PR_NUMBER" ] || [ -z "$TOTAL" ] || [ "$TOTAL" = "N/A" ]; then
             echo "No PR number or coverage data, skipping"
+            exit 0
+          fi
+
+          # The artifact is produced by the PR's own run, so check its contents
+          # before using them.
+          if ! [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "Invalid PR number in artifact, skipping"
+            exit 0
+          fi
+          if ! [[ "$TOTAL" =~ ^[0-9]+(\.[0-9]+)?%$ ]]; then
+            echo "Invalid coverage total in artifact, skipping"
+            exit 0
+          fi
+          if [ -n "$PATCH" ] && [ "$PATCH" != "N/A" ]; then
+            if ! [[ "$PATCH" =~ ^[0-9]+(\.[0-9]+)?%$ && "$PATCH_COVD" =~ ^[0-9]+$ && "$PATCH_COVB" =~ ^[0-9]+$ ]]; then
+              echo "Invalid patch coverage in artifact, skipping"
+              exit 0
+            fi
+          fi
+          PR_HEAD_SHA=$(gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --jq '.head.sha' 2>/dev/null || echo "")
+          if [ "$PR_HEAD_SHA" != "$HEAD_SHA" ]; then
+            echo "PR #${PR_NUMBER} head does not match the go-tests run, skipping"
             exit 0
           fi
 
