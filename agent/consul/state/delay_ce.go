@@ -52,10 +52,15 @@ func (d *Delay) SetExpiration(key string, now time.Time, delay time.Duration, en
 	d.lock.Lock()
 	defer d.lock.Unlock()
 
-	d.delay[key] = now.Add(delay)
+	expires := now.Add(delay)
+	d.delay[key] = expires
 	time.AfterFunc(delay, func() {
 		d.lock.Lock()
-		delete(d.delay, key)
+		// Only remove the entry this timer set; a later call may have
+		// replaced it with a later expiration.
+		if cur, ok := d.delay[key]; ok && cur.Equal(expires) {
+			delete(d.delay, key)
+		}
 		d.lock.Unlock()
 	})
 }
