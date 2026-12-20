@@ -1,0 +1,3 @@
+```release-note:bug
+kv: Preserve `LockIndex` when updating a key via plain `PUT`, CAS, or KV transactions instead of resetting it to `0`.
+```

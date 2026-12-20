@@ -815,9 +815,11 @@ func TestStateStore_KVSSetCAS(t *testing.T) {
 	if !ok || err != nil {
 		t.Fatalf("didn't get the lock: %v %s", ok, err)
 	}
+	// Use a different value so that the CAS really writes the entry. A CAS
+	// that leaves the entry unchanged is a no-op and keeps ModifyIndex.
 	entry = &structs.DirEntry{
 		Key:   "foo",
-		Value: []byte("locked"),
+		Value: []byte("locked v2"),
 		RaftIndex: structs.RaftIndex{
 			CreateIndex: 2,
 			ModifyIndex: 6,
@@ -833,8 +835,8 @@ func TestStateStore_KVSSetCAS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
-	if string(entry.Value) != "locked" || entry.CreateIndex != 2 || entry.ModifyIndex != 7 ||
-		entry.Session != session {
+	if string(entry.Value) != "locked v2" || entry.CreateIndex != 2 || entry.ModifyIndex != 7 ||
+		entry.Session != session || entry.LockIndex != 1 {
 		t.Fatalf("bad entry: %#v", entry)
 	}
 	if idx != 7 {

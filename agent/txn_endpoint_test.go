@@ -455,9 +455,10 @@ func TestTxnEndpoint_KV_Actions(t *testing.T) {
 				Results: structs.TxnResults{
 					&structs.TxnResult{
 						KV: &structs.DirEntry{
-							Key:     "key",
-							Value:   nil,
-							Session: id,
+							Key:       "key",
+							Value:     nil,
+							Session:   id,
+							LockIndex: 1,
 							RaftIndex: structs.RaftIndex{
 								CreateIndex: index,
 								ModifyIndex: modIndex,
@@ -467,9 +468,10 @@ func TestTxnEndpoint_KV_Actions(t *testing.T) {
 					},
 					&structs.TxnResult{
 						KV: &structs.DirEntry{
-							Key:     "key",
-							Value:   []byte("goodbye world"),
-							Session: id,
+							Key:       "key",
+							Value:     []byte("goodbye world"),
+							Session:   id,
+							LockIndex: 1,
 							RaftIndex: structs.RaftIndex{
 								CreateIndex: index,
 								ModifyIndex: modIndex,

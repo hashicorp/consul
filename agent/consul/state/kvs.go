@@ -154,6 +154,14 @@ func kvsSetTxn(tx WriteTxn, idx uint64, entry *structs.DirEntry, updateSession b
 		} else {
 			entry.Session = ""
 		}
+
+		// Only lock acquisition changes LockIndex (see kvsLockTxn). A plain
+		// set or CAS keeps the existing LockIndex, even if the caller supplied
+		// one, so that the (Key, LockIndex, Session) sequencer is never reused.
+		// See https://github.com/hashicorp/consul/issues/24280.
+		if existing != nil {
+			entry.LockIndex = existing.LockIndex
+		}
 	}
 
 	// Set the ModifyIndex.
