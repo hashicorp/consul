@@ -27,13 +27,19 @@ type Delay struct {
 	// delay has the set of active delay expiration times, organized by key.
 	delay map[string]time.Time
 
+	// timers holds the pending expiry timer for each key in delay.
+	timers map[string]*time.Timer
+
 	// lock protects the delay map.
 	lock sync.RWMutex
 }
 
 // NewDelay returns a new delay manager.
 func NewDelay() *Delay {
-	return &Delay{delay: make(map[string]time.Time)}
+	return &Delay{
+		delay:  make(map[string]time.Time),
+		timers: make(map[string]*time.Timer),
+	}
 }
 
 // GetExpiration returns the expiration time of a key lock delay. This must be
@@ -52,15 +58,22 @@ func (d *Delay) SetExpiration(key string, now time.Time, delay time.Duration, en
 	d.lock.Lock()
 	defer d.lock.Unlock()
 
-	expires := now.Add(delay)
-	d.delay[key] = expires
-	time.AfterFunc(delay, func() {
+	// Replace any pending timer so an earlier delay cannot remove this one.
+	if prev, ok := d.timers[key]; ok {
+		prev.Stop()
+	}
+
+	d.delay[key] = now.Add(delay)
+	var t *time.Timer
+	t = time.AfterFunc(delay, func() {
 		d.lock.Lock()
-		// Only remove the entry this timer set; a later call may have
-		// replaced it with a later expiration.
-		if cur, ok := d.delay[key]; ok && cur.Equal(expires) {
+		defer d.lock.Unlock()
+		// An already-fired earlier timer may be waiting on the lock; only the
+		// timer that is still current for the key may remove the entry.
+		if d.timers[key] == t {
 			delete(d.delay, key)
+			delete(d.timers, key)
 		}
-		d.lock.Unlock()
 	})
+	d.timers[key] = t
 }
