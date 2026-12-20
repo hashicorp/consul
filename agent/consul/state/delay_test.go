@@ -34,3 +34,18 @@ func TestDelay(t *testing.T) {
 		t.Fatalf("bad: %v", exp)
 	}
 }
+
+func TestDelay_EarlierTimerDoesNotCancelLaterDelay(t *testing.T) {
+	d := NewDelay()
+
+	now := time.Now()
+	d.SetExpiration("k", now, 50*time.Millisecond, nil)
+	later := now.Add(2 * time.Second)
+	d.SetExpiration("k", now, 2*time.Second, nil)
+
+	// Wait for the first timer to fire.
+	time.Sleep(200 * time.Millisecond)
+	if exp := d.GetExpiration("k", nil); !exp.Equal(later) {
+		t.Fatalf("later delay was cancelled by earlier timer: got %v, want %v", exp, later)
+	}
+}
