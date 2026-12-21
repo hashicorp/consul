@@ -209,6 +209,15 @@ func (c *CheckType) Validate() error {
 	if c.OutputMaxSize < 0 {
 		return fmt.Errorf("MaxOutputMaxSize must be positive")
 	}
+	if c.SuccessBeforePassing < 0 {
+		return fmt.Errorf("SuccessBeforePassing cannot be negative")
+	}
+	if c.FailuresBeforeWarning < 0 {
+		return fmt.Errorf("FailuresBeforeWarning cannot be negative")
+	}
+	if c.FailuresBeforeCritical < 0 {
+		return fmt.Errorf("FailuresBeforeCritical cannot be negative")
+	}
 	if c.FailuresBeforeWarning > c.FailuresBeforeCritical {
 		return fmt.Errorf("FailuresBeforeWarning can't be higher than FailuresBeforeCritical")
 	}

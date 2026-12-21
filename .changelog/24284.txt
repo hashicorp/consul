@@ -1,0 +1,3 @@
+```release-note:bug
+checks: reject negative success_before_passing, failures_before_warning, and failures_before_critical values in health check validation
+```
