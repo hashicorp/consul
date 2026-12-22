@@ -72,17 +72,7 @@ func (a *Agent) refreshClientFeatureGates(store *featuregate.Store, index uint64
 
 	var reply structs.FeatureGateQueryResponse
 	if err := a.RPC(ctx, "Operator.FeatureGateGet", request, &reply); err != nil {
-		// A lagging follower may predate the RPC while the leader already
-		// supports it; try the leader once before treating the cluster as old.
-		if isFeatureGateUnavailable(err) && request.AllowStale {
-			request.AllowStale = false
-			request.MinQueryIndex = 0
-			if err2 := a.RPC(ctx, "Operator.FeatureGateGet", request, &reply); err2 != nil {
-				return index, err2
-			}
-		} else {
-			return index, err
-		}
+		return index, err
 	}
 	publishClientFeatureGates(store, &reply)
 	// Block on the newest generation installed, so a lagging server waits to
