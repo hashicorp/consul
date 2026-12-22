@@ -1,0 +1,3 @@
+```release-note:bug
+agent: Fix a race in the agent cache where a stopped background refresh could overwrite a newer entry and leave a request blocked.
+```
