@@ -1,0 +1,3 @@
+```release-note:bug
+cli: fix operator autopilot set-config ignoring a separate true/false value given to a boolean flag, such as -cleanup-dead-servers false.
+```
