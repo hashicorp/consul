@@ -293,6 +293,9 @@ type APIGatewayConfigEntry struct {
 	// Defaults contains default upstream limits for all route destination services.
 	Defaults *UpstreamLimits `json:",omitempty"`
 
+	// Infrastructure defines infrastructure-level attributes about this Gateway instance.
+	Infrastructure *GatewayInfrastructure `json:",omitempty"`
+
 	// ExtAuthz is the gateway-wide external authorization toggle. It controls the
 	// default ext_authz posture for every endpoint behind this gateway when the
 	// builtin/ext-authz EnvoyExtension is applied via service-defaults. When nil
@@ -338,6 +341,25 @@ type APIGatewayExtAuthz struct {
 	// individual http-route rules must opt in. When the containing ExtAuthz
 	// block is omitted entirely, ext_authz is enabled by default.
 	Enabled bool
+}
+
+// GatewayInfrastructure defines infrastructure-level attributes about an API Gateway.
+type GatewayInfrastructure struct {
+	// Labels that should be applied to any infrastructure resources created for this gateway.
+	Labels map[string]string `json:",omitempty"`
+
+	// Annotations that should be applied to any infrastructure resources created for this gateway.
+	Annotations map[string]string `json:",omitempty"`
+
+	// ParametersRef is a reference to a resource that contains configuration parameters for this gateway.
+	ParametersRef *GatewayParametersReference `json:",omitempty"`
+}
+
+// GatewayParametersReference is a reference to a resource containing parameters for an API Gateway.
+type GatewayParametersReference struct {
+	Group string `json:",omitempty"`
+	Kind  string `json:",omitempty"`
+	Name  string `json:",omitempty"`
 }
 
 // APIGatewayListener represents an individual listener for an APIGateway

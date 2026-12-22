@@ -814,6 +814,9 @@ type APIGatewayConfigEntry struct {
 	// Defaults contains default upstream limits for all route destination services.
 	Defaults *UpstreamLimits `json:",omitempty"`
 
+	// Infrastructure defines infrastructure-level attributes about this Gateway instance.
+	Infrastructure *GatewayInfrastructure `json:",omitempty"`
+
 	// ExtAuthz is the gateway-wide external authorization toggle. It controls the
 	// default ext_authz posture for every endpoint behind this gateway when the
 	// builtin/ext-authz EnvoyExtension is applied via service-defaults. When nil
@@ -909,6 +912,12 @@ func (e *APIGatewayConfigEntry) Validate() error {
 
 	if e.Defaults != nil {
 		if err := e.Defaults.Validate(); err != nil {
+			return err
+		}
+	}
+
+	if e.Infrastructure != nil {
+		if err := e.Infrastructure.Validate(); err != nil {
 			return err
 		}
 	}
@@ -1019,6 +1028,33 @@ func (e *APIGatewayConfigEntry) CanWrite(authz acl.Authorizer) error {
 	var authzContext acl.AuthorizerContext
 	e.FillAuthzContext(&authzContext)
 	return authz.ToAllowAuthorizer().MeshWriteAllowed(&authzContext)
+}
+
+// GatewayInfrastructure defines infrastructure-level attributes about an API Gateway.
+type GatewayInfrastructure struct {
+	Labels        map[string]string          `json:",omitempty"`
+	Annotations   map[string]string          `json:",omitempty"`
+	ParametersRef *GatewayParametersReference `json:",omitempty"`
+}
+
+func (g *GatewayInfrastructure) Validate() error {
+	if g == nil {
+		return nil
+	}
+	if len(g.Labels) > 64 {
+		return fmt.Errorf("infrastructure labels cannot exceed 64 entries")
+	}
+	if len(g.Annotations) > 64 {
+		return fmt.Errorf("infrastructure annotations cannot exceed 64 entries")
+	}
+	return nil
+}
+
+// GatewayParametersReference is a reference to a resource containing parameters for an API Gateway.
+type GatewayParametersReference struct {
+	Group string `json:",omitempty"`
+	Kind  string `json:",omitempty"`
+	Name  string `json:",omitempty"`
 }
 
 // APIGatewayListenerProtocol is the protocol that an APIGateway listener uses
