@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-metrics"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -965,6 +966,176 @@ func TestCacheGet_expireBackgroudRefresh(t *testing.T) {
 	// then verify that we still only got the one call
 	time.Sleep(20 * time.Millisecond)
 	typ.AssertExpectations(t)
+}
+
+// fetchSuccessHookSink is a go-metrics sink that calls hook the first time the
+// fetch_success counter for cache type typ is incremented. Cache.fetch
+// increments it after the post-Fetch stopCh check and before it takes
+// entriesLock, so the hook can pause a fetch goroutine in exactly that window.
+type fetchSuccessHookSink struct {
+	metrics.BlackholeSink
+
+	typ   string
+	fired atomic.Bool
+	hook  func()
+}
+
+func (s *fetchSuccessHookSink) IncrCounterWithLabels(key []string, _ float32, _ []metrics.Label) {
+	if len(key) == 4 && key[0] == "consul" && key[1] == "cache" && key[2] == s.typ && key[3] == "fetch_success" &&
+		s.fired.CompareAndSwap(false, true) {
+		s.hook()
+	}
+}
+
+var stoppedFetchRaceRuns atomic.Int32
+
+// Test that a background refresh fetch that is stopped after its post-Fetch
+// stopCh check, but before it takes entriesLock, neither overwrites the entry
+// created by a newer Get nor orphans that Get's waiter.
+//
+// This is the interleaving that made TestCacheGet_expireBackgroudRefresh hang:
+// the refresh fetch (F2) returns after the entry expired, a new Get re-creates
+// the entry and replaces F2 with its own fetch (F3), and F2 then wrote its
+// stale entry over it. This test forces that order deterministically: F2 is
+// paused (via a metrics sink hook) after its stopCh check while the new Get
+// starts F3, and F3 is held in Fetch until F2 has finished.
+//
+// Not parallel because it replaces the global go-metrics sink.
+func TestCacheGet_stoppedFetchDoesNotOverwriteNewerEntry(t *testing.T) {
+	// Unique per run so fetches left over from an earlier run (-count) cannot
+	// trigger this run's hook.
+	typName := fmt.Sprintf("stopped-fetch-race-%d", stoppedFetchRaceRuns.Add(1))
+
+	waitFor := func(ch <-chan struct{}, what string) {
+		t.Helper()
+		select {
+		case <-ch:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("timed out waiting for %s", what)
+		}
+	}
+
+	// The hook pauses F2 until hookRelease is closed.
+	hookReached := make(chan struct{})
+	hookRelease := make(chan struct{})
+	sink := &fetchSuccessHookSink{typ: typName}
+	// Only arm the hook (by marking it not yet fired) once F2 is about to
+	// return, so F1's metrics don't trigger it.
+	sink.fired.Store(true)
+	sink.hook = func() {
+		close(hookReached)
+		<-hookRelease
+	}
+	metricsConf := metrics.DefaultConfig("")
+	metricsConf.EnableHostname = false
+	metricsConf.EnableRuntimeMetrics = false
+	_, err := metrics.NewGlobal(metricsConf, sink)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = metrics.NewGlobal(metricsConf, &metrics.BlackholeSink{})
+	})
+
+	typ := &MockType{}
+	typ.On("RegisterOptions").Return(RegisterOptions{
+		LastGetTTL:       100 * time.Millisecond,
+		Refresh:          true,
+		RefreshTimer:     0,
+		SupportsBlocking: true,
+	})
+	c := New(Options{})
+	c.RegisterType(typName, typ)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(func() {
+		c.Close()
+		cancel()
+	})
+
+	var zeroIndexCalls, blockingCalls atomic.Int32
+	f2Started := make(chan struct{})
+	f2Release := make(chan struct{})
+	f3Started := make(chan struct{})
+	f3Release := make(chan struct{})
+	typ.On("Fetch", mock.Anything, mock.Anything, mock.Anything).
+		Return(func(_ context.Context, o FetchOptions, r Request) FetchResult {
+			if o.MinIndex == 0 {
+				switch zeroIndexCalls.Add(1) {
+				case 1: // F1: the first Get.
+				case 2: // F3: the Get after expiry.
+					close(f3Started)
+					<-f3Release
+				}
+				return FetchResult{Value: 8, Index: 4}
+			}
+			switch blockingCalls.Add(1) {
+			case 1: // F2: the background refresh after F1.
+				close(f2Started)
+				<-f2Release
+			default: // Any later refresh blocks until the test ends.
+				<-ctx.Done()
+			}
+			return FetchResult{Value: 8, Index: 4}
+		}, func(_ context.Context, o FetchOptions, r Request) error {
+			return nil
+		})
+
+	// Get, should fetch (F1) and start the background refresh (F2).
+	req := TestRequest(t, RequestInfo{Key: "hello"})
+	result, meta, err := c.Get(context.Background(), typName, req)
+	require.NoError(t, err)
+	require.Equal(t, 8, result)
+	require.False(t, meta.Hit)
+	waitFor(f2Started, "the background refresh fetch to start")
+
+	key := makeEntryKey(typName, "", "", "", "hello")
+	c.entriesLock.RLock()
+	f2Waiter := c.entries[key].Waiter
+	c.entriesLock.RUnlock()
+
+	// Let the entry expire while F2 is still blocked in Fetch.
+	retry.Run(t, func(r *retry.R) {
+		c.entriesLock.RLock()
+		_, ok := c.entries[key]
+		c.entriesLock.RUnlock()
+		if ok {
+			r.Fatal("entry not expired yet")
+		}
+	})
+
+	// Let F2 return. It passes its post-Fetch stopCh check (nothing has
+	// replaced it yet) and then pauses in the metrics hook.
+	sink.fired.Store(false)
+	close(f2Release)
+	waitFor(hookReached, "the refresh fetch to reach the metrics hook")
+
+	// A new Get re-creates the entry, stops F2 and starts F3.
+	getCh := TestCacheGetCh(t, c, typName, TestRequest(t, RequestInfo{Key: "hello"}))
+	waitFor(f3Started, "the new Get's fetch to start")
+	c.entriesLock.RLock()
+	newEntry := c.entries[key]
+	c.entriesLock.RUnlock()
+	require.True(t, newEntry.Fetching)
+	require.NotEqual(t, f2Waiter, newEntry.Waiter)
+
+	// Let F2 finish. Whether it writes its entry or bails out, it closes its
+	// own Waiter last.
+	close(hookRelease)
+	waitFor(f2Waiter, "the stopped refresh fetch to finish")
+
+	c.entriesLock.RLock()
+	got := c.entries[key]
+	c.entriesLock.RUnlock()
+	require.True(t, got.Waiter == newEntry.Waiter && got.Fetching,
+		"the stopped refresh fetch overwrote the entry created by the new Get")
+
+	// Let F3 finish. The new Get must return instead of blocking forever.
+	close(f3Release)
+	select {
+	case result := <-getCh:
+		require.Equal(t, 8, result)
+	case <-time.After(5 * time.Second):
+		t.Fatal("Get blocked on a waiter that is never closed")
+	}
 }
 
 // Test that entries reset their TTL on Get

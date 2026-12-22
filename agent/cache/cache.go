@@ -788,6 +788,18 @@ func (c *Cache) fetch(ctx context.Context, key string, r getOptions, allowNew bo
 		// Set our entry
 		c.entriesLock.Lock()
 
+		// Check again now that we hold entriesLock. A replacement fetch is started
+		// while holding it, so without this check we could overwrite the new entry
+		// and orphan its Waiter, leaving that Get blocked forever. Close our own
+		// Waiter, as below, so any callers still waiting on it retry.
+		select {
+		case <-handle.stopCh:
+			c.entriesLock.Unlock()
+			close(entry.Waiter)
+			return
+		default:
+		}
+
 		if _, ok := c.entries[key]; !ok {
 			// This entry was evicted during our fetch. DON'T re-insert it or fall
 			// through to the refresh loop below otherwise it will live forever! In
