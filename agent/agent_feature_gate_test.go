@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -122,4 +123,25 @@ func TestPublishClientFeatureGates(t *testing.T) {
 		Features:  []structs.FeatureGateInfo{{Name: gate.String(), EffectiveEnabled: false}},
 	})
 	require.True(t, store.Enabled(gate), "an equal-index response must not replace committed state")
+}
+
+func TestRefreshClientFeatureGates_UnavailableMethod(t *testing.T) {
+	delegate := &delegateMock{}
+	// An old cluster does not have the method.
+	delegate.On("RPC", "Operator.FeatureGateGet", mock.Anything, mock.Anything).
+		Return(fmt.Errorf("rpc error making call: rpc: can't find method Operator.FeatureGateGet")).Once()
+	t.Cleanup(func() { delegate.AssertExpectations(t) })
+	a := &Agent{
+		config:   &config.RuntimeConfig{Datacenter: "dc1"},
+		tokens:   new(token.Store),
+		delegate: delegate,
+	}
+	initializeFeatureGateHTTPTestAgent(t, a)
+	store := &featuregate.Store{}
+
+	index, err := a.refreshClientFeatureGates(store, 0, true)
+	require.Error(t, err)
+	require.True(t, isFeatureGateUnavailable(err))
+	require.Equal(t, uint64(0), index)
+	require.Equal(t, uint64(0), store.Current().StatusIndex, "defaults must stay fail-closed")
 }

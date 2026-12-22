@@ -13,6 +13,10 @@ import (
 
 func (a *Agent) runClientFeatureGateCache(store *featuregate.Store, index uint64) {
 	const retryInterval = 5 * time.Second
+	// Older servers reject Operator.FeatureGateGet. Retry slowly so a later
+	// upgrade is noticed without spamming both sides every few seconds.
+	const unavailableRetryInterval = 5 * time.Minute
+	unavailableLogged := false
 	for {
 		select {
 		case <-a.shutdownCh:
@@ -23,16 +27,26 @@ func (a *Agent) runClientFeatureGateCache(store *featuregate.Store, index uint64
 		var err error
 		index, err = a.refreshClientFeatureGates(store, index, true)
 		if err == nil && store.Current().StatusIndex > 0 {
+			unavailableLogged = false
 			continue
 		}
 
+		wait := retryInterval
 		if err != nil {
-			a.logger.Warn("failed to refresh client feature gates", "error", err)
+			if isFeatureGateUnavailable(err) {
+				if !unavailableLogged {
+					a.logger.Info("feature gate RPCs unavailable on servers; using local defaults")
+					unavailableLogged = true
+				}
+				wait = unavailableRetryInterval
+			} else {
+				a.logger.Warn("failed to refresh client feature gates", "error", err)
+			}
 		}
 		select {
 		case <-a.shutdownCh:
 			return
-		case <-time.After(retryInterval):
+		case <-time.After(wait):
 		}
 	}
 }
