@@ -1,0 +1,3 @@
+```release-note:bug
+api: IsRetryableError now recognises network errors wrapped with fmt.Errorf %w by using errors.As, so retry behaviour is preserved for callers that add context.
+```
