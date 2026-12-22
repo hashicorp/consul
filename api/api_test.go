@@ -1156,6 +1156,11 @@ func TestAPI_IsRetryableError(t *testing.T) {
 	if !IsRetryableError(&net.OpError{Err: fmt.Errorf("network conn error")}) {
 		t.Fatal("should be a retryable error")
 	}
+
+	wrappedNetErr := fmt.Errorf("request failed: %w", &net.OpError{Err: fmt.Errorf("network conn error")})
+	if !IsRetryableError(wrappedNetErr) {
+		t.Fatal("wrapped network error should be a retryable error")
+	}
 }
 
 func TestAPI_GenerateEnv(t *testing.T) {
