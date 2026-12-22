@@ -1,0 +1,7 @@
+```release-note:bug
+xds: Fix connect proxies losing their outbound listener and upstream clusters when their xDS stream moves to a Consul server that is still loading the proxy's upstream configuration, for example after a server restart or an xDS load-balancing rebalance. Consul now holds the first push on each connect-proxy stream, including streams Envoy resumes, until upstream discovery chains and endpoints are loaded. Envoy keeps serving its existing configuration in the meantime. The hold is bounded (30s by default) and can be changed or disabled with the `CONSUL_XDS_CONNECT_PROXY_BOOTSTRAP_GATE_TIMEOUT` environment variable on the Consul agents that serve xDS. The `consul.xds.server.bootstrapGateHeld` and `consul.xds.server.bootstrapGateTimeout` metrics now carry a `kind` label.
+```
+
+```release-note:bug
+proxycfg: Fix transparent proxies briefly refusing connections to an upstream's Kubernetes ClusterIP after a service-resolver, service-router, or other discovery chain change for that upstream. Consul now keeps the upstream's existing endpoints until the restarted endpoint watch returns.
+```

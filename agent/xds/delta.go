@@ -135,10 +135,11 @@ func (s *Server) processDelta(stream ADSDeltaStream, reqCh <-chan *envoy_discove
 		nonce            uint64 // xDS requires a unique nonce to correlate response/request pairs
 		ready            bool   // set to true after the first snapshot arrives
 
-		// bootstrapGate holds this stream's FIRST xDS push until the api-gateway
-		// snapshot behind it is coherent (cold-start segfault gate, ITCO-15826).
-		// It is per-stream, bounded, and first-push only — see bootstrap_gate.go.
-		bootstrapGate = newBootstrapGate(s.BootstrapGateTimeout)
+		// bootstrapGate holds this stream's FIRST xDS push until the snapshot
+		// behind it is complete: api-gateway discovery-chain endpoints and
+		// connect-proxy upstream data. It is
+		// per-stream, bounded, and first-push only — see bootstrap_gate.go.
+		bootstrapGate = newBootstrapGate(s.BootstrapGateTimeout, s.ConnectProxyBootstrapGateTimeout)
 
 		streamStartTime = time.Now()
 		streamStartOnce sync.Once
@@ -238,9 +239,8 @@ func (s *Server) processDelta(stream ADSDeltaStream, reqCh <-chan *envoy_discove
 				return status.Errorf(codes.InvalidArgument, "type URL is required for ADS")
 			}
 
-			// A resumed stream carries the resources Envoy already holds. That
-			// Envoy is past initialization with workers running, so the cold-start
-			// gate has nothing to protect and must not delay its updates.
+			// A resumed stream carries the resources Envoy already holds. The
+			// gate decides per proxy kind whether that still warrants a hold.
 			if len(req.InitialResourceVersions) > 0 {
 				bootstrapGate.markResumedStream()
 			}
@@ -396,12 +396,12 @@ func (s *Server) processDelta(stream ADSDeltaStream, reqCh <-chan *envoy_discove
 				continue
 			}
 
-			// Bootstrap completeness gate (api-gw, ITCO-15826): hold this stream's
-			// FIRST push until every synthesized discovery chain has its EDS
-			// endpoints, so a cold-starting Envoy never initializes over CDS
-			// clusters that have no matching EDS. The hold is bounded, skipped for
-			// resumed streams, and applies only to the first push, so steady-state
-			// churn is never withheld. See bootstrap_gate.go.
+			// Bootstrap completeness gate: hold this stream's FIRST push until
+			// the snapshot is complete, so a cold Envoy never initializes over
+			// partial config (api-gateway) and a resumed one is never told to
+			// remove config that is merely still loading (connect-proxy). The
+			// hold is bounded and applies only to the first push,
+			// so steady-state churn is never withheld. See bootstrap_gate.go.
 			if !bootstrapGate.allow(logger, snapshot) {
 				continue
 			}

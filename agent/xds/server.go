@@ -12,13 +12,13 @@ import (
 	"time"
 
 	envoy_discovery_v3 "github.com/envoyproxy/go-control-plane/envoy/service/discovery/v3"
-	"github.com/hashicorp/go-metrics"
-	"github.com/hashicorp/go-metrics/prometheus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-metrics"
+	"github.com/hashicorp/go-metrics/prometheus"
 
 	"github.com/hashicorp/consul/acl"
 	external "github.com/hashicorp/consul/agent/grpc-external"
@@ -47,7 +47,7 @@ var (
 		},
 		{
 			Name: []string{"xds", "server", "bootstrapGateTimeout"},
-			Help: "Counts the number of times the api-gateway bootstrap completeness gate released an xDS stream's first push on its deadline before all discovery-chain endpoints were assembled.",
+			Help: "Counts the number of times the bootstrap completeness gate released an xDS stream's first push on its deadline before the snapshot was complete, labeled by proxy kind (api-gateway or connect-proxy).",
 		},
 		{
 			Name: []string{"xds", "server", "apiGatewayFailoverDegraded"},
@@ -61,7 +61,7 @@ var (
 		},
 		{
 			Name: []string{"xds", "server", "bootstrapGateHeld"},
-			Help: "Measures the time in milliseconds an api-gateway xDS stream's first push was held by the bootstrap completeness gate before the snapshot's discovery-chain endpoints were assembled.",
+			Help: "Measures the time in milliseconds an xDS stream's first push was held by the bootstrap completeness gate before the snapshot was complete, labeled by proxy kind (api-gateway or connect-proxy).",
 		},
 	}
 )
@@ -100,6 +100,13 @@ const (
 	// all. Past this deadline we push what we have — a gateway answering 503s is
 	// strictly better than one that never listens.
 	DefaultBootstrapGateTimeout = 30 * time.Second
+
+	// DefaultConnectProxyBootstrapGateTimeout is the default value for
+	// Server.ConnectProxyBootstrapGateTimeout. It bounds how long a
+	// connect-proxy xDS stream will hold its first push waiting for upstream
+	// discovery chains and endpoints. Past this deadline the server
+	// pushes what it has, which is the behavior without the gate.
+	DefaultConnectProxyBootstrapGateTimeout = 30 * time.Second
 )
 
 // TODO(CSL-11921): remove once the guard is proven in the field
@@ -115,6 +122,12 @@ const (
 	// topologies.
 	EnvBootstrapGateTimeout = "CONSUL_XDS_APIGATEWAY_BOOTSTRAP_GATE_TIMEOUT"
 
+	// EnvConnectProxyBootstrapGateTimeout overrides
+	// Server.ConnectProxyBootstrapGateTimeout. It accepts any time.ParseDuration
+	// value; a negative duration disables the connect-proxy gate entirely. See
+	// the break-glass note on EnvBootstrapGateTimeout.
+	EnvConnectProxyBootstrapGateTimeout = "CONSUL_XDS_CONNECT_PROXY_BOOTSTRAP_GATE_TIMEOUT"
+
 	// EnvDisableAPIGatewayFailoverGuard disables the api-gateway
 	// aggregate-cluster failover guard when set to a value strconv.ParseBool
 	// reads as true. See Server.DisableAPIGatewayFailoverGuard, and the
@@ -124,31 +137,45 @@ const (
 
 // bootstrapGateTimeoutFromEnv resolves Server.BootstrapGateTimeout from
 // EnvBootstrapGateTimeout, falling back to DefaultBootstrapGateTimeout.
+func bootstrapGateTimeoutFromEnv(logger hclog.Logger) time.Duration {
+	return gateTimeoutFromEnv(logger, EnvBootstrapGateTimeout, DefaultBootstrapGateTimeout, "api-gateway",
+		"a cold-starting api-gateway Envoy may receive clusters whose endpoints are not assembled yet")
+}
+
+// connectProxyBootstrapGateTimeoutFromEnv resolves
+// Server.ConnectProxyBootstrapGateTimeout from
+// EnvConnectProxyBootstrapGateTimeout, falling back to
+// DefaultConnectProxyBootstrapGateTimeout.
+func connectProxyBootstrapGateTimeoutFromEnv(logger hclog.Logger) time.Duration {
+	return gateTimeoutFromEnv(logger, EnvConnectProxyBootstrapGateTimeout, DefaultConnectProxyBootstrapGateTimeout, "connect-proxy",
+		"a connect proxy whose stream moves to a server still loading its upstreams may have listeners and clusters removed")
+}
+
+// gateTimeoutFromEnv parses a bootstrap gate timeout override.
 //
 // An unset or malformed value yields the default rather than the zero value:
 // callers read zero as "use the default" anyway, but returning the default
 // explicitly keeps a typo from being indistinguishable from an intentional
 // override in a log.
-func bootstrapGateTimeoutFromEnv(logger hclog.Logger) time.Duration {
-	raw, ok := os.LookupEnv(EnvBootstrapGateTimeout)
+func gateTimeoutFromEnv(logger hclog.Logger, env string, def time.Duration, kind, disabledRisk string) time.Duration {
+	raw, ok := os.LookupEnv(env)
 	if !ok || raw == "" {
-		return DefaultBootstrapGateTimeout
+		return def
 	}
 
 	timeout, err := time.ParseDuration(raw)
 	if err != nil {
-		logger.Warn("ignoring malformed environment variable; using the default api-gateway bootstrap gate timeout",
-			"env", EnvBootstrapGateTimeout, "value", raw, "default", DefaultBootstrapGateTimeout, "error", err)
-		return DefaultBootstrapGateTimeout
+		logger.Warn("ignoring malformed environment variable; using the default "+kind+" bootstrap gate timeout",
+			"env", env, "value", raw, "default", def, "error", err)
+		return def
 	}
 
 	if timeout < 0 {
-		logger.Warn("api-gateway xDS bootstrap gate is DISABLED by environment variable; "+
-			"a cold-starting api-gateway Envoy may receive clusters whose endpoints are not assembled yet",
-			"env", EnvBootstrapGateTimeout, "value", raw)
+		logger.Warn(kind+" xDS bootstrap gate is DISABLED by environment variable; "+disabledRisk,
+			"env", env, "value", raw)
 	} else {
-		logger.Info("api-gateway xDS bootstrap gate timeout overridden by environment variable",
-			"env", EnvBootstrapGateTimeout, "timeout", timeout)
+		logger.Info(kind+" xDS bootstrap gate timeout overridden by environment variable",
+			"env", env, "timeout", timeout)
 	}
 	return timeout
 }
@@ -217,6 +244,13 @@ type Server struct {
 	// a negative value disables the gate entirely. NewServer populates it from
 	// EnvBootstrapGateTimeout.
 	BootstrapGateTimeout time.Duration
+
+	// ConnectProxyBootstrapGateTimeout bounds the connect-proxy completeness
+	// gate applied to a stream's first push, including resumed streams.
+	// Zero means DefaultConnectProxyBootstrapGateTimeout; a
+	// negative value disables it. NewServer populates it from
+	// EnvConnectProxyBootstrapGateTimeout.
+	ConnectProxyBootstrapGateTimeout time.Duration
 
 	// DisableAPIGatewayFailoverGuard disables the aggregate-cluster guard that
 	// rewrites an api-gateway failover chain into a single plain EDS cluster
@@ -289,8 +323,9 @@ func NewServer(
 		AuthCheckFrequency: DefaultAuthCheckFrequency,
 		activeStreams:      &activeStreamCounters{},
 
-		BootstrapGateTimeout:           bootstrapGateTimeoutFromEnv(logger),
-		DisableAPIGatewayFailoverGuard: disableAPIGatewayFailoverGuardFromEnv(logger),
+		BootstrapGateTimeout:             bootstrapGateTimeoutFromEnv(logger),
+		ConnectProxyBootstrapGateTimeout: connectProxyBootstrapGateTimeoutFromEnv(logger),
+		DisableAPIGatewayFailoverGuard:   disableAPIGatewayFailoverGuardFromEnv(logger),
 	}
 }
 

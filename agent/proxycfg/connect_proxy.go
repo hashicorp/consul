@@ -420,6 +420,7 @@ func (s *handlerConnectProxy) handleUpdate(ctx context.Context, u UpdateEvent, s
 			}
 		}
 		snap.ConnectProxy.PeeredUpstreams = seenUpstreams
+		snap.ConnectProxy.PeeredUpstreamsSet = true
 
 		// Record the locally-assigned virtual IP for each peered upstream (including
 		// synthetic per-port entries) so that the listener generator can emit a
@@ -509,6 +510,7 @@ func (s *handlerConnectProxy) handleUpdate(ctx context.Context, u UpdateEvent, s
 			}
 		}
 		snap.ConnectProxy.IntentionUpstreams = seenUpstreams
+		snap.ConnectProxy.IntentionUpstreamsSet = true
 
 		// Clean up data from services that were not in the update
 		for uid, targets := range snap.ConnectProxy.WatchedUpstreams {
