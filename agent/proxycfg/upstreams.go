@@ -122,6 +122,8 @@ func (s *handlerUpstreams) handleUpdateUpstreams(ctx context.Context, u UpdateEv
 		peer := strings.TrimPrefix(u.CorrelationID, peerTrustBundleIDPrefix)
 		if resp.Bundle != nil {
 			upstreamsSnapshot.UpstreamPeerTrustBundles.Set(peer, resp.Bundle)
+		} else {
+			upstreamsSnapshot.UpstreamPeerTrustBundles.MarkReceived(peer)
 		}
 
 	case strings.HasPrefix(u.CorrelationID, "upstream-target:"):
@@ -289,8 +291,15 @@ func (s *handlerUpstreams) resetWatchesFromChain(
 	}
 
 	// We could invalidate this selectively based on a hash of the relevant
-	// resolver information, but for now just reset anything about this
-	// upstream when the chain changes in any way.
+	// resolver information, but for now just restart every target watch when
+	// the chain changes in any way.
+	//
+	// Endpoints are deliberately NOT deleted here. A target that remains in the
+	// new chain keeps its last endpoints until its restarted watch answers;
+	// deleting them would drop the upstream's endpoint-derived virtual IPs
+	// (such as a Kubernetes ClusterIP) from a transparent proxy's outbound
+	// listener and refuse connections until then. Endpoints of
+	// targets that leave the chain are pruned once the new watches are set up.
 	//
 	// TODO(rb): content hash based add/remove
 	for targetID, cancelFn := range snap.WatchedUpstreams[uid] {
@@ -300,7 +309,6 @@ func (s *handlerUpstreams) resetWatchesFromChain(
 			"target", targetID,
 		)
 		delete(snap.WatchedUpstreams[uid], targetID)
-		delete(snap.WatchedUpstreamEndpoints[uid], targetID)
 		cancelFn()
 	}
 
@@ -391,6 +399,13 @@ func (s *handlerUpstreams) resetWatchesFromChain(
 		err := s.watchUpstreamTarget(ctx, snap, opts)
 		if err != nil {
 			return fmt.Errorf("failed to watch target %q for upstream %q", chainID, uid)
+		}
+	}
+
+	// Prune endpoints of targets the new chain no longer watches.
+	for targetID := range snap.WatchedUpstreamEndpoints[uid] {
+		if _, ok := snap.WatchedUpstreams[uid][targetID]; !ok {
+			delete(snap.WatchedUpstreamEndpoints[uid], targetID)
 		}
 	}
 

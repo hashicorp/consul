@@ -63,8 +63,8 @@ func TestNewServer_APIGatewayEnvOverrides(t *testing.T) {
 		// A negative value must reach newBootstrapGate as a gate that never
 		// withholds anything, which is the behavior the field documents.
 		t.Setenv(EnvBootstrapGateTimeout, "-1s")
-		require.True(t, newBootstrapGate(newServer(t).BootstrapGateTimeout).open,
-			"a negative timeout must produce an already-open gate")
+		require.True(t, newBootstrapGate(newServer(t).BootstrapGateTimeout, 0).allow(testutil.Logger(t), incompleteSnapshot),
+			"a negative timeout must produce a gate that never withholds an api-gateway push")
 	})
 
 	t.Run("failover guard kill switch", func(t *testing.T) {

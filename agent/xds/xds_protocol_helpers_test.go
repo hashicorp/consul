@@ -5,6 +5,7 @@ package xds
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -24,13 +25,14 @@ import (
 	envoy_upstreams_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
 	envoy_discovery_v3 "github.com/envoyproxy/go-control-plane/envoy/service/discovery/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
-	"github.com/hashicorp/go-metrics"
 	"github.com/mitchellh/copystructure"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
+
+	"github.com/hashicorp/go-metrics"
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/grpc-external/limiter"
@@ -52,7 +54,19 @@ func newTestSnapshot(
 	nsFn func(ns *structs.NodeService),
 	additionalEntries ...structs.ConfigEntry,
 ) *proxycfg.ConfigSnapshot {
-	snap := proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", false, nsFn, nil, additionalEntries...)
+	// structs.TestUpstreams declares an explicit unix-socket upstream whose
+	// discovery chain this fixture never delivers. A real server always
+	// delivers it, so leaving it in would make the connect-proxy bootstrap gate
+	// (correctly) hold every first push in these protocol tests.
+	withoutUnloadedUpstreams := func(ns *structs.NodeService) {
+		ns.Proxy.Upstreams = slices.DeleteFunc(ns.Proxy.Upstreams, func(u structs.Upstream) bool {
+			return u.LocalBindSocketPath != ""
+		})
+		if nsFn != nil {
+			nsFn(ns)
+		}
+	}
+	snap := proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", false, withoutUnloadedUpstreams, nil, additionalEntries...)
 	snap.ConnectProxy.PreparedQueryEndpoints = map[proxycfg.UpstreamID]structs.CheckServiceNodes{
 		UID("prepared_query:geo-cache"): proxycfg.TestPreparedQueryNodes(t, "geo-cache"),
 	}

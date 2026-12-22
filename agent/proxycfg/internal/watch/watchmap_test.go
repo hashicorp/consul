@@ -263,3 +263,30 @@ func TestMap_DeepCopy(t *testing.T) {
 type testVal string
 
 func (tv testVal) DeepCopy() testVal { return tv }
+
+func TestMap_Received(t *testing.T) {
+	m := NewMap[string, testVal]()
+
+	require.False(t, m.MarkReceived("absent"), "keys without a watch cannot be marked")
+	require.False(t, m.IsReceived("absent"))
+
+	m.InitWatch("empty", nil)
+	m.InitWatch("set", nil)
+	require.False(t, m.IsReceived("empty"))
+	require.False(t, m.IsReceived("set"))
+
+	require.True(t, m.MarkReceived("empty"))
+	require.True(t, m.IsReceived("empty"))
+	_, ok := m.Get("empty")
+	require.False(t, ok, "a received watch with no value still has no value")
+
+	m.Set("set", "val")
+	require.True(t, m.IsReceived("set"), "Set implies the watch answered")
+
+	dup := m.DeepCopy()
+	require.True(t, dup.IsReceived("empty"))
+	require.True(t, dup.IsReceived("set"))
+
+	m.InitWatch("empty", nil)
+	require.False(t, m.IsReceived("empty"), "re-initializing a watch resets it")
+}

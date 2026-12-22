@@ -23,6 +23,11 @@ type Map[K comparable, V DeepCopyable[V]] struct {
 type watchedVal[V any] struct {
 	Val *V
 
+	// Received records that the watch has answered at least once, even if
+	// the answer carried no value to Set. It lets readiness checks tell "not
+	// loaded yet" from "loaded, nothing to store".
+	Received bool
+
 	// keeping cancel private has a beneficial side effect:
 	// copying Map with copystructure.Copy will zero out
 	// cancel, preventing it from being called by the
@@ -45,7 +50,7 @@ func (m Map[K, V]) DeepCopy() Map[K, V] {
 			dc := (*v.Val).DeepCopy()
 			val = &dc
 		}
-		dup[k] = watchedVal[V]{Val: val}
+		dup[k] = watchedVal[V]{Val: val, Received: v.Received}
 	}
 	return Map[K, V]{M: dup}
 }
@@ -108,10 +113,29 @@ func (m Map[K, V]) IsWatched(key K) bool {
 func (m Map[K, V]) Set(key K, val V) bool {
 	if entry, ok := m.M[key]; ok {
 		entry.Val = &val
+		entry.Received = true
 		m.M[key] = entry
 		return true
 	}
 	return false
+}
+
+// MarkReceived records that the watch for key answered without a value to
+// store. No-op if the key is not watched.
+func (m Map[K, V]) MarkReceived(key K) bool {
+	if entry, ok := m.M[key]; ok {
+		entry.Received = true
+		m.M[key] = entry
+		return true
+	}
+	return false
+}
+
+// IsReceived returns true if the watch for key has answered at least once,
+// either through Set or MarkReceived.
+func (m Map[K, V]) IsReceived(key K) bool {
+	entry, ok := m.M[key]
+	return ok && (entry.Received || entry.Val != nil)
 }
 
 // Get returns the underlying value for a key.

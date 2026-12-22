@@ -167,6 +167,13 @@ type configSnapshotConnectProxy struct {
 
 	DestinationsUpstream watch.Map[UpstreamID, *structs.ServiceConfigEntry]
 	DestinationGateways  watch.Map[UpstreamID, structs.CheckServiceNodes]
+
+	// IntentionUpstreamsSet and PeeredUpstreamsSet record that the
+	// transparent-proxy upstream lists have been received at least once, even
+	// if empty. The xDS bootstrap gate uses them to tell "no upstreams" from
+	// "not loaded yet".
+	IntentionUpstreamsSet bool
+	PeeredUpstreamsSet    bool
 }
 
 // isEmpty is a test helper
@@ -192,6 +199,8 @@ func (c *configSnapshotConnectProxy) isEmpty() bool {
 		c.DestinationsUpstream.Len() == 0 &&
 		len(c.PeeredUpstreams) == 0 &&
 		!c.InboundPeerTrustBundlesSet &&
+		!c.IntentionUpstreamsSet &&
+		!c.PeeredUpstreamsSet &&
 		!c.MeshConfigSet &&
 		c.PeerUpstreamEndpoints.Len() == 0 &&
 		len(c.PeerUpstreamEndpointsUseHostnames) == 0
