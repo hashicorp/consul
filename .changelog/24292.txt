@@ -1,0 +1,3 @@
+```release-note:enhancement
+telemetry: Add `telemetry.disable_raft_legacy_metrics` in agent configuration to stop emitting duplicate raft metrics that have the peer ID in the metric name.
+```

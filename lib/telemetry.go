@@ -155,6 +155,12 @@ type TelemetryConfig struct {
 	// hcl: telemetry { disable_per_tenancy_usage_metrics = (true|false) }
 	DisablePerTenancyUsageMetrics bool `json:"disable_per_tenancy_usage_metrics,omitempty" mapstructure:"disable_per_tenancy_usage_metrics"`
 
+	// DisableRaftLegacyMetrics will stop emitting the raft metrics that have the peer ID
+	// in the metric name. The same data is available in metrics with a peer_id label.
+	//
+	// hcl: telemetry { disable_raft_legacy_metrics = (true|false) }
+	DisableRaftLegacyMetrics bool `json:"disable_raft_legacy_metrics,omitempty" mapstructure:"disable_raft_legacy_metrics"`
+
 	// DogStatsdAddr is the address of a dogstatsd instance. If provided,
 	// metrics will be sent to that instance
 	//

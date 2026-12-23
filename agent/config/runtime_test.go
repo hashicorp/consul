@@ -7114,6 +7114,7 @@ func TestLoad_FullConfig(t *testing.T) {
 			},
 			EnableHostMetrics:                true,
 			DisablePerTenancyUsageMetrics:    true,
+			DisableRaftLegacyMetrics:         true,
 			CertificateEnabled:               true,
 			CertificateCacheDuration:         5 * time.Minute,
 			CertificateCriticalThresholdDays: 7,
