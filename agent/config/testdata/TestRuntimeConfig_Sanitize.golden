@@ -488,6 +488,7 @@
         "Disable": false,
         "DisableHostname": false,
         "DisablePerTenancyUsageMetrics": false,
+        "DisableRaftLegacyMetrics": false,
         "DogstatsdAddr": "",
         "DogstatsdTags": [],
         "EnableHostMetrics": false,

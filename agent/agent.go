@@ -1470,6 +1470,7 @@ func newConsulConfig(runtimeCfg *config.RuntimeConfig, logger hclog.Logger) (*co
 	cfg.Segment = runtimeCfg.SegmentName
 
 	cfg.RaftConfig.PreVoteDisabled = runtimeCfg.RaftPreVoteDisabled
+	cfg.RaftConfig.NoLegacyTelemetry = runtimeCfg.Telemetry.DisableRaftLegacyMetrics
 
 	if len(runtimeCfg.Segments) > 0 {
 		segments, err := segmentConfig(runtimeCfg)

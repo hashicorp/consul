@@ -4469,6 +4469,22 @@ func TestAgent_consulConfig_RaftTrailingLogs(t *testing.T) {
 	require.Equal(t, uint64(812345), a.consulConfig().RaftConfig.TrailingLogs)
 }
 
+func TestAgent_consulConfig_DisableRaftLegacyMetrics(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	require.False(t, a.consulConfig().RaftConfig.NoLegacyTelemetry)
+
+	b := NewTestAgent(t, "telemetry { disable_raft_legacy_metrics = true }")
+	defer b.Shutdown()
+	require.True(t, b.consulConfig().RaftConfig.NoLegacyTelemetry)
+}
+
 func TestAgent_consulConfig_RequestLimits(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
