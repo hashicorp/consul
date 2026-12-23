@@ -1,0 +1,3 @@
+```release-note:bug
+connect: reject negative service-splitter split weights in config entry validation
+```
