@@ -2096,6 +2096,14 @@ func TestServiceSplitterConfigEntry(t *testing.T) {
 			validateErr: "the sum of all split weights must be 100",
 		},
 		{
+			name: "2 splits negative weight compensated by over-100 weight",
+			entry: makesplitter(
+				makesplit(-50, "test", "v1", ""),
+				makesplit(150, "test", "v2", ""),
+			),
+			validateErr: "split weight cannot be negative",
+		},
+		{
 			name: "3 splits",
 			entry: makesplitter(
 				makesplit(34, "test", "v1", ""),

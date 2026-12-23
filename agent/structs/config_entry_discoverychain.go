@@ -768,7 +768,11 @@ func (e *ServiceSplitterConfigEntry) Validate() error {
 
 	sumScaled := 0
 	for _, split := range e.Splits {
-		sumScaled += scaleWeight(split.Weight)
+		scaled := scaleWeight(split.Weight)
+		if scaled < 0 {
+			return fmt.Errorf("split weight cannot be negative, got %f", split.Weight)
+		}
+		sumScaled += scaled
 	}
 
 	if sumScaled != maxScaledWeight {
