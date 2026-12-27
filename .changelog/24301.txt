@@ -1,0 +1,3 @@
+```release-note:bug
+api: Renew locks with the SessionOpts TTL and destroy sessions without a TTL on Unlock
+```
