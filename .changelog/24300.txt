@@ -1,0 +1,3 @@
+```release-note:bug
+api: Semaphore.Acquire no longer returns a slot to a caller whose session was invalidated while waiting, which could briefly let two contenders hold the same slot.
+```
