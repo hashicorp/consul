@@ -545,3 +545,70 @@ func TestAPI_SemaphoreOneShot(t *testing.T) {
 		t.Fatalf("should have acquired the semaphore")
 	}
 }
+
+func TestAPI_SemaphoreSessionInvalidatedWhileWaiting(t *testing.T) {
+	t.Parallel()
+	c, s := makeClient(t)
+	defer s.Stop()
+
+	s.WaitForSerfCheck(t)
+
+	// Holder takes the only slot.
+	holder, holderSession := createTestSemaphore(t, c, "test/semaphore", 1)
+	defer holderSession.Destroy(holder.opts.Session, nil)
+	if _, err := holder.Acquire(nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer holder.Release()
+
+	// Waiter blocks waiting for the slot.
+	waiter, waiterSession := createTestSemaphore(t, c, "test/semaphore", 1)
+	defer waiterSession.Destroy(waiter.opts.Session, nil)
+
+	type result struct {
+		lockCh <-chan struct{}
+		err    error
+	}
+	resultCh := make(chan result, 1)
+	go func() {
+		lockCh, err := waiter.Acquire(nil)
+		resultCh <- result{lockCh, err}
+	}()
+
+	// Wait until the waiter's contender entry exists: the lock key
+	// plus one contender entry per semaphore.
+	kv := c.KV()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		pairs, _, err := kv.List("test/semaphore", nil)
+		if err != nil {
+			t.Fatalf("err: %v", err)
+		}
+		if len(pairs) >= 3 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("waiter contender entry never appeared, pairs: %d", len(pairs))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	// Invalidate the waiter's session while it is waiting, then free
+	// the slot. The waiter must not be handed the slot with its dead
+	// session.
+	if _, err := waiterSession.Destroy(waiter.opts.Session, nil); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	if err := holder.Release(); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	select {
+	case res := <-resultCh:
+		if res.err != ErrSemaphoreSessionInvalidated {
+			t.Fatalf("expected ErrSemaphoreSessionInvalidated, got lockCh: %v err: %v", res.lockCh, res.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timeout waiting for waiter to return")
+	}
+}
