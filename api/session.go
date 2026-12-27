@@ -194,9 +194,16 @@ func (s *Session) RenewPeriodic(initialTTL string, id string, q *WriteOptions, d
 				return ErrSessionExpired
 			}
 
-			// Handle the server updating the TTL
-			ttl, _ = time.ParseDuration(entry.TTL)
-			waitDur = ttl / 2
+			// Handle the server updating the TTL. A session created
+			// without a TTL reports an empty TTL; keep the current
+			// interval so the loop keeps running and still destroys
+			// the session when doneCh is closed.
+			if entry.TTL != "" {
+				if updatedTTL, err := time.ParseDuration(entry.TTL); err == nil {
+					ttl = updatedTTL
+					waitDur = ttl / 2
+				}
+			}
 			lastRenewTime = time.Now()
 
 		case <-doneCh:
