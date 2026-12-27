@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/lib/file"
 	"github.com/hashicorp/consul/types"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
@@ -58,7 +59,9 @@ func newNodeIDFromConfig(config *config.RuntimeConfig, logger hclog.Logger) (typ
 	if err := lib.EnsurePath(filename, false); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filename, []byte(id), 0600); err != nil {
+	// Persist via a temp file, fsync, and rename so a crash or power loss during
+	// startup cannot leave a zero-byte node-id file. WriteAtomic uses mode 0600.
+	if err := file.WriteAtomic(filename, []byte(id)); err != nil {
 		return "", fmt.Errorf("failed to write NodeID to disk: %w", err)
 	}
 	return types.NodeID(id), nil
