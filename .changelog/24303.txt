@@ -1,0 +1,3 @@
+```release-note:bug
+connect: reject out-of-range upstream local_bind_port values during validation
+```

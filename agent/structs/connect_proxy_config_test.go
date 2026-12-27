@@ -704,3 +704,19 @@ func TestValidateProxyMode(t *testing.T) {
 		})
 	}
 }
+
+func TestUpstream_ValidateLocalBindPortRange(t *testing.T) {
+	for _, port := range []int{-1, -8080, 65536, 100000} {
+		u := Upstream{DestinationName: "db", LocalBindPort: port}
+		require.Error(t, u.Validate(), "port %d", port)
+	}
+	for _, port := range []int{1, 8080, 65535} {
+		u := Upstream{DestinationName: "db", LocalBindPort: port}
+		require.NoError(t, u.Validate(), "port %d", port)
+	}
+	// Zero stays valid for centrally configured upstreams and socket paths.
+	u := Upstream{DestinationName: "db", CentrallyConfigured: true}
+	require.NoError(t, u.Validate())
+	u = Upstream{DestinationName: "db", LocalBindSocketPath: "/tmp/db.sock"}
+	require.NoError(t, u.Validate())
+}
