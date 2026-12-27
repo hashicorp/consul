@@ -1458,29 +1458,56 @@ func (a *Agent) monitor(loglevel string, logJSON bool, stopCh <-chan struct{}, q
 		return nil, err
 	}
 	logCh := make(chan string, 64)
+
+	// Closing the response body interrupts a read that is waiting for the
+	// next log line and closes the connection instead of draining the
+	// endless log stream. The watcher exits when the stream ends on its own.
+	doneCh := make(chan struct{})
 	go func() {
-		defer closeResponseBody(resp)
+		select {
+		case <-stopCh:
+			_ = resp.Body.Close()
+		case <-doneCh:
+		}
+	}()
+
+	go func() {
+		defer close(doneCh)
+		defer close(logCh)
+
 		scanner := bufio.NewScanner(resp.Body)
-		for {
+		for scanner.Scan() {
+			// An empty string signals to the caller that
+			// the scan is done, so make sure we only emit
+			// that when the scanner says it's done, not if
+			// we happen to ingest an empty line.
+			line := scanner.Text()
+			if line == "" {
+				line = " "
+			}
 			select {
+			case logCh <- line:
 			case <-stopCh:
-				close(logCh)
+				_ = resp.Body.Close()
 				return
-			default:
 			}
-			if scanner.Scan() {
-				// An empty string signals to the caller that
-				// the scan is done, so make sure we only emit
-				// that when the scanner says it's done, not if
-				// we happen to ingest an empty line.
-				if text := scanner.Text(); text != "" {
-					logCh <- text
-				} else {
-					logCh <- " "
-				}
-			} else {
-				logCh <- ""
-			}
+		}
+
+		// A read error after stopCh is closed is the body we just closed,
+		// not the agent ending the stream.
+		select {
+		case <-stopCh:
+			_ = resp.Body.Close()
+			return
+		default:
+		}
+
+		// The agent stopped sending logs or the connection broke. Report
+		// the end of the stream to the caller.
+		_ = resp.Body.Close()
+		select {
+		case logCh <- "":
+		case <-stopCh:
 		}
 	}()
 	return logCh, nil
