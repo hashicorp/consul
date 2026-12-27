@@ -50,6 +50,10 @@ var (
 	// ErrSemaphoreConflict is returned if the flags on a key
 	// used for a semaphore do not match expectation
 	ErrSemaphoreConflict = fmt.Errorf("Existing key does not match semaphore use")
+
+	// ErrSemaphoreSessionInvalidated is returned if the session is
+	// invalidated while waiting to acquire the semaphore
+	ErrSemaphoreSessionInvalidated = fmt.Errorf("Semaphore session invalidated while waiting to acquire")
 )
 
 // Semaphore is used to implement a distributed semaphore
@@ -235,6 +239,14 @@ WAIT:
 	if lock.Limit != s.opts.Limit {
 		return nil, fmt.Errorf("semaphore limit conflict (lock: %d, local: %d)",
 			lock.Limit, s.opts.Limit)
+	}
+
+	// If our session was invalidated while waiting, Consul deletes
+	// our contender entry. Claiming a slot now would write the dead
+	// session into the holders, briefly overlapping with a live
+	// contender that prunes it and takes the same slot.
+	if !s.hasContenderEntry(pairs) {
+		return nil, ErrSemaphoreSessionInvalidated
 	}
 
 	// Prune the dead holders
@@ -474,6 +486,18 @@ func (s *Semaphore) encodeLock(l *semaphoreLock, oldIndex uint64) (*KVPair, erro
 		ModifyIndex: oldIndex,
 	}
 	return pair, nil
+}
+
+// hasContenderEntry reports whether our own contender entry is still
+// present, which it is not once our session has been invalidated
+func (s *Semaphore) hasContenderEntry(pairs KVPairs) bool {
+	key := path.Join(s.opts.Prefix, s.lockSession)
+	for _, pair := range pairs {
+		if pair.Key == key && pair.Session == s.lockSession {
+			return true
+		}
+	}
+	return false
 }
 
 // pruneDeadHolders is used to remove all the dead lock holders
