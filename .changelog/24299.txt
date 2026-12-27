@@ -1,0 +1,3 @@
+```release-note:bug
+api: Stop Agent.Monitor and Agent.MonitorJSON from leaving the connection and log stream open after stopCh is closed
+```
