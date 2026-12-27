@@ -160,8 +160,25 @@ func (l *Lock) Lock(stopCh <-chan struct{}) (<-chan struct{}, error) {
 		l.sessionRenew = make(chan struct{})
 		l.lockSession = s
 
+		// SessionTTL is ignored when SessionOpts is given, so renew with
+		// the TTL the session was created with.
+		ttl := l.opts.SessionTTL
+		if l.opts.SessionOpts != nil {
+			ttl = l.opts.SessionOpts.TTL
+		}
+
 		session := l.c.Session()
-		go session.RenewPeriodic(l.opts.SessionTTL, s, &wOpts, l.sessionRenew)
+		if ttl == "" {
+			// A session without a TTL does not need renewing, but it still
+			// has to be destroyed on Unlock or when the lock is not acquired.
+			renewCh := l.sessionRenew
+			go func() {
+				<-renewCh
+				session.Destroy(s, &wOpts)
+			}()
+		} else {
+			go session.RenewPeriodic(ttl, s, &wOpts, l.sessionRenew)
+		}
 
 		// If we fail to acquire the lock, cleanup the session
 		defer func() {
