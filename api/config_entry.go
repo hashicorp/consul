@@ -404,6 +404,25 @@ type ServiceConfigEntry struct {
 	CreateIndex               uint64
 	ModifyIndex               uint64
 	MaxRequestHeadersKB       *uint32 `json:",omitempty"`
+
+	// ForwardedClientCert lists the API gateways whose x-consul-client-cert-*
+	// headers this service's sidecar passes to the application. By default none
+	// are trusted and every sidecar removes those headers.
+	ForwardedClientCert *ForwardedClientCertConfig `json:",omitempty" alias:"forwarded_client_cert"`
+}
+
+// ForwardedClientCertConfig is the set of API gateways a service trusts to
+// report the client certificate of their own external clients.
+type ForwardedClientCertConfig struct {
+	TrustedSources []ForwardedClientCertSource `json:",omitempty" alias:"trusted_sources"`
+}
+
+// ForwardedClientCertSource names a trusted API gateway. Namespace and
+// Partition default to those of the service the setting belongs to.
+type ForwardedClientCertSource struct {
+	Name      string
+	Namespace string `json:",omitempty"`
+	Partition string `json:",omitempty"`
 }
 
 func (s *ServiceConfigEntry) GetKind() string            { return s.Kind }

@@ -152,6 +152,11 @@ func MergeServiceConfig(defaults *structs.ServiceConfigResponse, service *struct
 		ns.Proxy.MutualTLSMode = defaults.MutualTLSMode
 	}
 
+	// Always taken from service-defaults. A registration cannot set it
+	// (the field is not part of the registration API), so a workload cannot
+	// grant itself trust in a gateway.
+	ns.Proxy.ForwardedClientCert = defaults.ForwardedClientCert.Clone()
+
 	// remoteUpstreams contains synthetic Upstreams generated from central config (service-defaults.UpstreamConfigs).
 	remoteUpstreams := make(map[structs.PeeredServiceName]structs.Upstream)
 

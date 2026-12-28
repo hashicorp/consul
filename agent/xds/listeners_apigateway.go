@@ -264,6 +264,10 @@ func (s *ResourceGenerator) makeAPIGatewayListeners(address string, cfgSnap *pro
 			// Apply path normalization options to prevent L7 intention RBAC bypass (CVE-2024-10005)
 			setNormalizationOptions(cfgSnap.MeshConfig().GetHTTPIncomingRequestNormalization(), &filterOpts)
 
+			if apiGatewayFrontendInsecureFallback(frontendValidation) {
+				applyAPIGatewayInsecureFallbackXFCC(&filterOpts)
+			}
+
 			// Generate any filter chains needed for services with custom TLS certs
 			// via SDS.
 			sniFilterChains := []*envoy_listener_v3.FilterChain{}
@@ -685,13 +689,27 @@ func apiGatewayFrontendValidationReady(cfgSnap *proxycfg.ConfigSnapshot, port in
 	if policy == nil {
 		return true
 	}
-	if policy.Mode != structs.APIGatewayFrontendValidationAllowValidOnly || len(policy.CACertificateRefs) != 1 {
+	switch policy.Mode {
+	case structs.APIGatewayFrontendValidationAllowValidOnly, structs.APIGatewayFrontendValidationAllowInsecureFallback:
+	default:
+		return false
+	}
+	if len(policy.CACertificateRefs) != 1 {
 		return false
 	}
 	ca, ok := cfgSnap.APIGateway.ClientCACertificates.Get(policy.CACertificateRefs[0])
 	return ok && ca != nil && ca.Certificate != "" && ca.PrivateKey == ""
 }
 
+// applyAPIGatewayFrontendValidation configures downstream client certificate
+// validation (GEP-91) on a listener's TLS context.
+//
+//   - AllowValidOnly: a client certificate is required and must chain to the CA.
+//   - AllowInsecureFallback: a client certificate is requested but the handshake
+//     is accepted when it is absent or fails verification (Gateway API v1.6).
+//     Client authorization is delegated to the backend, which receives any
+//     presented certificate in XFCC whether or not it verified; see
+//     applyAPIGatewayInsecureFallbackXFCC.
 func applyAPIGatewayFrontendValidation(
 	downstreamContext *envoy_tls_v3.DownstreamTlsContext,
 	validation *structs.APIGatewayFrontendTLSValidation,
@@ -699,10 +717,9 @@ func applyAPIGatewayFrontendValidation(
 	if validation == nil {
 		return nil
 	}
-	if validation.Mode == structs.APIGatewayFrontendValidationAllowInsecureFallback {
-		return fmt.Errorf("frontend TLS validation mode %q is not safely supported", validation.Mode)
-	}
-	if validation.Mode != structs.APIGatewayFrontendValidationAllowValidOnly {
+	switch validation.Mode {
+	case structs.APIGatewayFrontendValidationAllowValidOnly, structs.APIGatewayFrontendValidationAllowInsecureFallback:
+	default:
 		return fmt.Errorf("unsupported frontend TLS validation mode %q", validation.Mode)
 	}
 	if len(validation.CACertificateRefs) != 1 {
@@ -713,16 +730,63 @@ func applyAPIGatewayFrontendValidation(
 	}
 
 	ref := validation.CACertificateRefs[0]
-	downstreamContext.RequireClientCertificate = wrapperspb.Bool(true)
-	// A resumed session can bypass validation against the current CA bundle.
+	caSecret := makeADSSecretConfig(apiGatewayClientCASecretName(ref), nil)
+	insecureFallback := validation.Mode == structs.APIGatewayFrontendValidationAllowInsecureFallback
+
+	downstreamContext.RequireClientCertificate = wrapperspb.Bool(!insecureFallback)
+	// A resumed session can bypass validation against the current CA bundle,
+	// for example after the CA is rotated or removed.
 	downstreamContext.SessionTicketKeysType = &envoy_tls_v3.DownstreamTlsContext_DisableStatelessSessionResumption{
 		DisableStatelessSessionResumption: true,
 	}
 	downstreamContext.DisableStatefulSessionResumption = true
+
+	if insecureFallback {
+		// Envoy rejects a presented but untrusted client certificate by default
+		// (VERIFY_TRUST_CHAIN), even when a certificate is not required. Gateway
+		// API requires AllowInsecureFallback to accept it, so verification
+		// failures are tolerated for this mode only.
+		downstreamContext.CommonTlsContext.ValidationContextType = &envoy_tls_v3.CommonTlsContext_CombinedValidationContext{
+			CombinedValidationContext: &envoy_tls_v3.CommonTlsContext_CombinedCertificateValidationContext{
+				DefaultValidationContext: &envoy_tls_v3.CertificateValidationContext{
+					TrustChainVerification: envoy_tls_v3.CertificateValidationContext_ACCEPT_UNTRUSTED,
+				},
+				ValidationContextSdsSecretConfig: caSecret,
+			},
+		}
+		return nil
+	}
+
 	downstreamContext.CommonTlsContext.ValidationContextType = &envoy_tls_v3.CommonTlsContext_ValidationContextSdsSecretConfig{
-		ValidationContextSdsSecretConfig: makeADSSecretConfig(apiGatewayClientCASecretName(ref), nil),
+		ValidationContextSdsSecretConfig: caSecret,
 	}
 	return nil
+}
+
+// apiGatewayFrontendInsecureFallback reports whether the validation policy is
+// the AllowInsecureFallback mode.
+func apiGatewayFrontendInsecureFallback(validation *structs.APIGatewayFrontendTLSValidation) bool {
+	return validation != nil && validation.Mode == structs.APIGatewayFrontendValidationAllowInsecureFallback
+}
+
+// applyAPIGatewayInsecureFallbackXFCC makes the HTTP connection manager build
+// x-forwarded-client-cert from the downstream TLS connection only.
+//
+// SANITIZE_SET drops any client-supplied XFCC and, when the client presented a
+// certificate, writes a fresh one. Envoy does not check verification status when
+// it does so: with ACCEPT_UNTRUSTED an expired or untrusted certificate is still
+// written to XFCC. That is intentional for AllowInsecureFallback: the backend
+// receives the presented certificate and decides whether to trust it. A client
+// that presents no certificate gets no XFCC at all.
+func applyAPIGatewayInsecureFallbackXFCC(opts *listenerFilterOpts) {
+	opts.forwardClientDetails = true
+	opts.forwardClientPolicy = envoy_http_v3.HttpConnectionManager_SANITIZE_SET
+	opts.currentClientCertDetails = &envoy_http_v3.HttpConnectionManager_SetCurrentClientCertDetails{
+		Subject: wrapperspb.Bool(true),
+		Cert:    true,
+		Uri:     true,
+		Dns:     true,
+	}
 }
 
 // when we have multiple certificates on a single listener, we need

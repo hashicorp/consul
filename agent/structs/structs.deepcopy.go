@@ -353,6 +353,14 @@ func (o *ConnectProxyConfig) DeepCopy() *ConnectProxyConfig {
 		retV := o.Expose.DeepCopy()
 		cp.Expose = *retV
 	}
+	if o.ForwardedClientCert != nil {
+		cp.ForwardedClientCert = new(ForwardedClientCertConfig)
+		*cp.ForwardedClientCert = *o.ForwardedClientCert
+		if o.ForwardedClientCert.TrustedSources != nil {
+			cp.ForwardedClientCert.TrustedSources = make([]ForwardedClientCertSource, len(o.ForwardedClientCert.TrustedSources))
+			copy(cp.ForwardedClientCert.TrustedSources, o.ForwardedClientCert.TrustedSources)
+		}
+	}
 	return &cp
 }
 
@@ -1320,6 +1328,14 @@ func (o *ServiceConfigEntry) DeepCopy() *ServiceConfigEntry {
 		cp.MaxRequestHeadersKB = new(uint32)
 		*cp.MaxRequestHeadersKB = *o.MaxRequestHeadersKB
 	}
+	if o.ForwardedClientCert != nil {
+		cp.ForwardedClientCert = new(ForwardedClientCertConfig)
+		*cp.ForwardedClientCert = *o.ForwardedClientCert
+		if o.ForwardedClientCert.TrustedSources != nil {
+			cp.ForwardedClientCert.TrustedSources = make([]ForwardedClientCertSource, len(o.ForwardedClientCert.TrustedSources))
+			copy(cp.ForwardedClientCert.TrustedSources, o.ForwardedClientCert.TrustedSources)
+		}
+	}
 	return &cp
 }
 
@@ -1347,6 +1363,14 @@ func (o *ServiceConfigResponse) DeepCopy() *ServiceConfigResponse {
 	{
 		retV := o.Expose.DeepCopy()
 		cp.Expose = *retV
+	}
+	if o.ForwardedClientCert != nil {
+		cp.ForwardedClientCert = new(ForwardedClientCertConfig)
+		*cp.ForwardedClientCert = *o.ForwardedClientCert
+		if o.ForwardedClientCert.TrustedSources != nil {
+			cp.ForwardedClientCert.TrustedSources = make([]ForwardedClientCertSource, len(o.ForwardedClientCert.TrustedSources))
+			copy(cp.ForwardedClientCert.TrustedSources, o.ForwardedClientCert.TrustedSources)
+		}
 	}
 	if o.Destination.Addresses != nil {
 		cp.Destination.Addresses = make([]string, len(o.Destination.Addresses))

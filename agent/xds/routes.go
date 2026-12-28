@@ -490,6 +490,13 @@ func (s *ResourceGenerator) routesForAPIGateway(cfgSnap *proxycfg.ConfigSnapshot
 			listenerRoute.ValidateClusters = response.MakeBoolValue(true)
 		}
 
+		// AllowInsecureFallback accepts clients whose certificate did not verify,
+		// so routes also tell the backend which of the three cases applies.
+		var insecureFallback bool
+		if gwCfg := cfgSnap.APIGateway.GatewayConfig; gwCfg != nil && gwCfg.FrontendTLS != nil {
+			insecureFallback = apiGatewayFrontendInsecureFallback(gwCfg.FrontendTLS.ValidationForPort(readyListener.listenerCfg.Port))
+		}
+
 		// Consolidate all routes for this listener into the minimum possible set based on hostname matching.
 		allRoutesForListener := []*structs.HTTPRouteConfigEntry{}
 		for _, routeRef := range maps.Keys(readyListener.routeReferences) {
@@ -525,6 +532,11 @@ func (s *ResourceGenerator) routesForAPIGateway(cfgSnap *proxycfg.ConfigSnapshot
 			virtualHost, err := s.makeUpstreamRouteForDiscoveryChain(cfgSnap, uid, chain, domains, false, filterBuilder)
 			if err != nil {
 				return nil, err
+			}
+			if insecureFallback {
+				virtualHost.Routes = withClientCertHeaders(virtualHost.Routes)
+			} else {
+				withoutClientCertHeaders(virtualHost.Routes)
 			}
 
 			listenerRoute.VirtualHosts = append(listenerRoute.VirtualHosts, virtualHost)

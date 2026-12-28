@@ -156,6 +156,13 @@ func ComputeResolvedServiceConfig(
 			thisReply.MutualTLSMode = serviceConf.MutualTLSMode
 		}
 
+		// Trusted gateways are read from this service's own service-defaults only.
+		// proxy-defaults has no such field, so a mesh-wide default can never make
+		// every sidecar trust a gateway.
+		if !serviceConf.ForwardedClientCert.IsZero() {
+			thisReply.ForwardedClientCert = serviceConf.ForwardedClientCert.Normalize(&serviceConf.EnterpriseMeta)
+		}
+
 		thisReply.Meta = serviceConf.Meta
 		// Service defaults' envoy extensions are appended to the proxy defaults extensions so that proxy defaults
 		// extensions are applied first.

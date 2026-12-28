@@ -1667,7 +1667,18 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 		if err != nil {
 			return nil, err
 		}
-		filterOpts.httpAuthzFilters = []*envoy_http_v3.HttpFilter{}
+		// The x-consul-client-cert-* headers are written by API gateways only.
+		// This runs first, so nothing downstream of it, including the
+		// application, can see a value a mesh workload sent.
+		trustedGateways, err := trustedClientCertSourceSpiffeIDs(cfgSnap)
+		if err != nil {
+			return nil, err
+		}
+		clientCertGuard, err := makeClientCertHeaderGuardFilter(trustedGateways)
+		if err != nil {
+			return nil, err
+		}
+		filterOpts.httpAuthzFilters = []*envoy_http_v3.HttpFilter{clientCertGuard}
 		if jwtFilter != nil {
 			filterOpts.httpAuthzFilters = append(filterOpts.httpAuthzFilters, jwtFilter)
 		}
@@ -2792,6 +2803,9 @@ type listenerFilterOpts struct {
 	forwardClientDetails         bool
 	stripForwardClientCertHeader bool
 	forwardClientPolicy          envoy_http_v3.HttpConnectionManager_ForwardClientCertDetails
+	// currentClientCertDetails overrides which client certificate fields are
+	// written into XFCC when forwardClientDetails is set. Nil keeps the default.
+	currentClientCertDetails     *envoy_http_v3.HttpConnectionManager_SetCurrentClientCertDetails
 	httpAuthzFilters             []*envoy_http_v3.HttpFilter
 	idleTimeoutMs                *int
 	requestTimeoutMs             *int
@@ -3051,12 +3065,15 @@ func makeHTTPFilter(opts listenerFilterOpts) (*envoy_listener_v3.Filter, error) 
 	// Note the default leads to setting HttpConnectionManager_SANITIZE
 	if opts.forwardClientDetails {
 		cfg.ForwardClientCertDetails = opts.forwardClientPolicy
-		cfg.SetCurrentClientCertDetails = &envoy_http_v3.HttpConnectionManager_SetCurrentClientCertDetails{
-			Subject: &wrapperspb.BoolValue{Value: true},
-			Cert:    true,
-			Chain:   true,
-			Dns:     true,
-			Uri:     true,
+		cfg.SetCurrentClientCertDetails = opts.currentClientCertDetails
+		if cfg.SetCurrentClientCertDetails == nil {
+			cfg.SetCurrentClientCertDetails = &envoy_http_v3.HttpConnectionManager_SetCurrentClientCertDetails{
+				Subject: &wrapperspb.BoolValue{Value: true},
+				Cert:    true,
+				Chain:   true,
+				Dns:     true,
+				Uri:     true,
+			}
 		}
 	}
 

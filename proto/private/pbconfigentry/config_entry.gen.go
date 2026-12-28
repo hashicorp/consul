@@ -718,6 +718,48 @@ func FileSystemCertificateFromStructs(t *structs.FileSystemCertificateConfigEntr
 	s.Meta = t.Meta
 	s.Hash = t.Hash
 }
+func ForwardedClientCertConfigToStructs(s *ForwardedClientCertConfig, t *structs.ForwardedClientCertConfig) {
+	if s == nil {
+		return
+	}
+	{
+		t.TrustedSources = make([]structs.ForwardedClientCertSource, len(s.TrustedSources))
+		for i := range s.TrustedSources {
+			if s.TrustedSources[i] != nil {
+				ForwardedClientCertSourceToStructs(s.TrustedSources[i], &t.TrustedSources[i])
+			}
+		}
+	}
+}
+func ForwardedClientCertConfigFromStructs(t *structs.ForwardedClientCertConfig, s *ForwardedClientCertConfig) {
+	if s == nil {
+		return
+	}
+	{
+		s.TrustedSources = make([]*ForwardedClientCertSource, len(t.TrustedSources))
+		for i := range t.TrustedSources {
+			{
+				var x ForwardedClientCertSource
+				ForwardedClientCertSourceFromStructs(&t.TrustedSources[i], &x)
+				s.TrustedSources[i] = &x
+			}
+		}
+	}
+}
+func ForwardedClientCertSourceToStructs(s *ForwardedClientCertSource, t *structs.ForwardedClientCertSource) {
+	if s == nil {
+		return
+	}
+	t.Name = s.Name
+	t.EnterpriseMeta = enterpriseMetaToStructs(s.EnterpriseMeta)
+}
+func ForwardedClientCertSourceFromStructs(t *structs.ForwardedClientCertSource, s *ForwardedClientCertSource) {
+	if s == nil {
+		return
+	}
+	s.Name = t.Name
+	s.EnterpriseMeta = enterpriseMetaFromStructs(t.EnterpriseMeta)
+}
 func GatewayCredentialInjectionToStructs(s *GatewayCredentialInjection, t *structs.GatewayCredentialInjection) {
 	if s == nil {
 		return
@@ -2802,6 +2844,11 @@ func ServiceDefaultsToStructs(s *ServiceDefaults, t *structs.ServiceConfigEntry)
 	t.Meta = s.Meta
 	t.Hash = s.Hash
 	t.MaxRequestHeadersKB = s.MaxRequestHeadersKB
+	if s.ForwardedClientCert != nil {
+		var x structs.ForwardedClientCertConfig
+		ForwardedClientCertConfigToStructs(s.ForwardedClientCert, &x)
+		t.ForwardedClientCert = &x
+	}
 }
 func ServiceDefaultsFromStructs(t *structs.ServiceConfigEntry, s *ServiceDefaults) {
 	if s == nil {
@@ -2849,6 +2896,11 @@ func ServiceDefaultsFromStructs(t *structs.ServiceConfigEntry, s *ServiceDefault
 	s.Meta = t.Meta
 	s.Hash = t.Hash
 	s.MaxRequestHeadersKB = t.MaxRequestHeadersKB
+	if t.ForwardedClientCert != nil {
+		var x ForwardedClientCertConfig
+		ForwardedClientCertConfigFromStructs(t.ForwardedClientCert, &x)
+		s.ForwardedClientCert = &x
+	}
 }
 func ServiceIntentionsToStructs(s *ServiceIntentions, t *structs.ServiceIntentionsConfigEntry) {
 	if s == nil {

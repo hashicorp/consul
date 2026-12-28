@@ -190,6 +190,10 @@ type ServiceConfigEntry struct {
 	// MaxRequestHeadersKB configures the maximum size in kilobytes for request headers
 	// sent from downstream clients to upstream services. If not set, uses Envoy's default.
 	MaxRequestHeadersKB *uint32 `json:",omitempty"`
+
+	// ForwardedClientCert lists the API gateways whose x-consul-client-cert-*
+	// headers this service's sidecar passes to the application.
+	ForwardedClientCert *ForwardedClientCertConfig `json:",omitempty" alias:"forwarded_client_cert"`
 }
 
 func (e *ServiceConfigEntry) SetHash(h uint64) {
@@ -204,6 +208,7 @@ func (e *ServiceConfigEntry) Clone() *ServiceConfigEntry {
 	e2 := *e
 	e2.Expose = e.Expose.Clone()
 	e2.UpstreamConfig = e.UpstreamConfig.Clone()
+	e2.ForwardedClientCert = e.ForwardedClientCert.Clone()
 	return &e2
 }
 
@@ -252,6 +257,10 @@ func (e *ServiceConfigEntry) Normalize() error {
 			}
 		}
 	}
+	// A source that omits its namespace or partition means the same one as this
+	// service, so the stored entry is unambiguous and its hash reflects it.
+	e.ForwardedClientCert = e.ForwardedClientCert.Normalize(&e.EnterpriseMeta)
+
 	h, err := HashConfigEntry(e)
 	if err != nil {
 		return err
@@ -330,6 +339,10 @@ func (e *ServiceConfigEntry) Validate() error {
 	}
 
 	if err := envoyextensions.ValidateExtensions(e.EnvoyExtensions.ToAPI()); err != nil {
+		validationErr = multierror.Append(validationErr, err)
+	}
+
+	if err := e.ForwardedClientCert.Validate(); err != nil {
 		validationErr = multierror.Append(validationErr, err)
 	}
 
@@ -1389,12 +1402,16 @@ type ServiceConfigResponse struct {
 	Expose           ExposeConfig           `json:",omitempty"`
 	TransparentProxy TransparentProxyConfig `json:",omitempty"`
 	MutualTLSMode    MutualTLSMode          `json:",omitempty"`
-	Mode             ProxyMode              `json:",omitempty"`
-	Destination      DestinationConfig      `json:",omitempty"`
-	AccessLogs       AccessLogsConfig       `json:",omitempty"`
-	RateLimits       RateLimits             `json:",omitempty"`
-	Meta             map[string]string      `json:",omitempty"`
-	EnvoyExtensions  []EnvoyExtension       `json:",omitempty"`
+	// ForwardedClientCert is the set of API gateways this service trusts to
+	// report client certificate information. It comes from service-defaults only,
+	// never from proxy-defaults, so a mesh-wide default cannot trust a gateway.
+	ForwardedClientCert *ForwardedClientCertConfig `json:",omitempty"`
+	Mode                ProxyMode                  `json:",omitempty"`
+	Destination         DestinationConfig          `json:",omitempty"`
+	AccessLogs          AccessLogsConfig           `json:",omitempty"`
+	RateLimits          RateLimits                 `json:",omitempty"`
+	Meta                map[string]string          `json:",omitempty"`
+	EnvoyExtensions     []EnvoyExtension           `json:",omitempty"`
 	QueryMeta
 }
 

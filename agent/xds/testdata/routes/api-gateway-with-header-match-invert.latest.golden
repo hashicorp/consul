@@ -23,6 +23,12 @@
                 ],
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-consul-client-cert-status",
+                "x-consul-client-cert-uri-san",
+                "x-consul-client-cert-subject",
+                "x-consul-client-cert-sha256"
+              ],
               "route": {
                 "cluster": "service.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul"
               }
@@ -40,6 +46,12 @@
                 ],
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-consul-client-cert-status",
+                "x-consul-client-cert-uri-san",
+                "x-consul-client-cert-subject",
+                "x-consul-client-cert-sha256"
+              ],
               "route": {
                 "cluster": "service.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul"
               }

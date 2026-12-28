@@ -37,7 +37,7 @@ const (
 // target=github.com/hashicorp/consul/agent/structs.ConnectProxyConfig
 // output=service.gen.go
 // name=Structs
-// ignore-fields=MutualTLSMode
+// ignore-fields=MutualTLSMode,ForwardedClientCert
 type ConnectProxyConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// DestinationServiceName is required and is the name of the service to accept

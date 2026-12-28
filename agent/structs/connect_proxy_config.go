@@ -329,6 +329,11 @@ type ConnectProxyConfig struct {
 	// MutualTLSMode allows configuring the proxy to allow non-mTLS traffic.
 	MutualTLSMode MutualTLSMode `json:"-" bexpr:"-"`
 
+	// ForwardedClientCert lists the API gateways whose x-consul-client-cert-*
+	// headers the sidecar passes to the local application. It is set from
+	// service-defaults only and is not part of the registration API.
+	ForwardedClientCert *ForwardedClientCertConfig `json:"-" bexpr:"-"`
+
 	// AccessLogs configures the output and format of Envoy access logs
 	AccessLogs AccessLogsConfig `json:",omitempty" alias:"access_logs"`
 }

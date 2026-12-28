@@ -672,6 +672,28 @@ message ServiceDefaults {
   uint64 Hash = 17;
 
   optional uint32 MaxRequestHeadersKB = 18;
+
+  ForwardedClientCertConfig ForwardedClientCert = 19;
+}
+
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.ForwardedClientCertConfig
+// output=config_entry.gen.go
+// name=Structs
+message ForwardedClientCertConfig {
+  repeated ForwardedClientCertSource TrustedSources = 1;
+}
+
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.ForwardedClientCertSource
+// output=config_entry.gen.go
+// name=Structs
+message ForwardedClientCertSource {
+  string Name = 1;
+  // mog: func-to=enterpriseMetaToStructs func-from=enterpriseMetaFromStructs
+  common.EnterpriseMeta EnterpriseMeta = 2;
 }
 
 enum ProxyMode {

@@ -16,6 +16,12 @@
               "match": {
                 "prefix": "/"
               },
+              "requestHeadersToRemove": [
+                "x-consul-client-cert-status",
+                "x-consul-client-cert-uri-san",
+                "x-consul-client-cert-subject",
+                "x-consul-client-cert-sha256"
+              ],
               "route": {
                 "cluster": "c225dc1c~paymentService.default.paymentpeer.external.1c053652-8512-4373-90cf-5a7f6263a994.consul"
               }
