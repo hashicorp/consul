@@ -637,6 +637,9 @@ func (u *Upstream) Validate() error {
 		return fmt.Errorf("upstream cannot specify both destination peer and datacenter")
 	}
 
+	if u.LocalBindPort < 0 || u.LocalBindPort > 65535 {
+		return fmt.Errorf("upstream local bind port %d not in the range 0-65535", u.LocalBindPort)
+	}
 	if u.LocalBindPort == 0 && u.LocalBindSocketPath == "" && !u.CentrallyConfigured {
 		return fmt.Errorf("upstream local bind port or local socket path must be defined and nonzero")
 	}
