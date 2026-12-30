@@ -1,0 +1,3 @@
+```release-note:bug
+connect: Add OpenTelemetry access logging to `tcp_proxy` network filters, so TCP service logs are exported when the `builtin/otel-access-logging` extension is configured.
+```

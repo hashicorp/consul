@@ -71,7 +71,7 @@ func (a *otelAccessLogging) matchesListenerDirection(p ext_cmn.FilterPayload) bo
 	return (!isInboundListener && a.ListenerType == "outbound") || (isInboundListener && a.ListenerType == "inbound")
 }
 
-// PatchFilter adds the OTEL access log in the HTTP connection manager.
+// PatchFilter adds the OTEL access log in the HTTP connection manager or the TCP proxy.
 func (a *otelAccessLogging) PatchFilter(p ext_cmn.FilterPayload) (*envoy_listener_v3.Filter, bool, error) {
 	filter := p.Message
 	// Make sure filter matches extension config.
@@ -80,7 +80,23 @@ func (a *otelAccessLogging) PatchFilter(p ext_cmn.FilterPayload) (*envoy_listene
 	}
 
 	httpConnectionManager, _, err := ext_cmn.GetHTTPConnectionManager(filter)
-	if err != nil {
+	if err == nil {
+		accessLog, err := a.toEnvoyAccessLog(p.RuntimeConfig)
+		if err != nil {
+			return filter, false, err
+		}
+
+		httpConnectionManager.AccessLog = append(httpConnectionManager.AccessLog, accessLog)
+		newHCM, err := ext_cmn.MakeFilter("envoy.filters.network.http_connection_manager", httpConnectionManager)
+		if err != nil {
+			return filter, false, err
+		}
+
+		return newHCM, true, nil
+	}
+
+	tcpProxy := ext_cmn.GetTCPProxy(filter)
+	if tcpProxy == nil {
 		return filter, false, err
 	}
 
@@ -89,13 +105,13 @@ func (a *otelAccessLogging) PatchFilter(p ext_cmn.FilterPayload) (*envoy_listene
 		return filter, false, err
 	}
 
-	httpConnectionManager.AccessLog = append(httpConnectionManager.AccessLog, accessLog)
-	newHCM, err := ext_cmn.MakeFilter("envoy.filters.network.http_connection_manager", httpConnectionManager)
+	tcpProxy.AccessLog = append(tcpProxy.AccessLog, accessLog)
+	newTCPProxy, err := ext_cmn.MakeFilter("envoy.filters.network.tcp_proxy", tcpProxy)
 	if err != nil {
 		return filter, false, err
 	}
 
-	return newHCM, true, nil
+	return newTCPProxy, true, nil
 }
 
 func newOTELAccessLogging(ext api.EnvoyExtension) (*otelAccessLogging, error) {
