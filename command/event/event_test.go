@@ -11,6 +11,15 @@ import (
 	"github.com/mitchellh/cli"
 )
 
+func TestEventCommand_DatacenterFlag(t *testing.T) {
+	t.Parallel()
+	cmd := New(nil)
+	args := []string{"-datacenter=dc2", "-name=test-event"}
+	if err := cmd.flags.Parse(args); err != nil {
+		t.Fatalf("unexpected error parsing flags: %v", err)
+	}
+}
+
 func TestEventCommand_noTabs(t *testing.T) {
 	t.Parallel()
 	if strings.ContainsRune(New(nil).Help(), '\t') {
