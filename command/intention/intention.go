@@ -43,6 +43,10 @@ Usage: consul intention <subcommand> [options] [args]
 
       $ consul intention check web db
 
+  Get information about an intention:
+
+      $ consul intention get web db
+
   List all intentions:
 
       $ consul intention list
