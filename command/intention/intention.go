@@ -51,5 +51,13 @@ Usage: consul intention <subcommand> [options] [args]
 
       $ consul intention match db
 
+  Show an intention by source/destination:
+
+      $ consul intention get web db
+
+  Or view subcommand help:
+
+      $ consul intention get -h
+
   For more examples, ask for subcommand help or view the documentation.
 `
