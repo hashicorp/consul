@@ -14,3 +14,11 @@ func TestCommand_noTabs(t *testing.T) {
 		t.Fatal("help has tabs")
 	}
 }
+
+func TestHelpContainsGetExample(t *testing.T) {
+	t.Parallel()
+	help := New().Help()
+	if !strings.Contains(help, "consul intention get -h") {
+		t.Fatalf("help text missing get subcommand example")
+	}
+}
