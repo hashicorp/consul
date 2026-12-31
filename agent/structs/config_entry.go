@@ -770,6 +770,18 @@ func DecodeConfigEntry(raw map[string]interface{}) (ConfigEntry, error) {
 	if err := validateUnusedKeys(md.Unused); err != nil {
 		return nil, err
 	}
+
+	// We only validate the entry if it's a ServiceConfigEntry because others might
+	// be handled differently or have different validation needs during decode.
+	// However, to maintain consistency and fix the MaxFailures issue, we should
+	// validate if the entry implements the ConfigEntry interface.
+	if entry != nil {
+		if _, ok := entry.(*ServiceConfigEntry); ok {
+			if err := entry.Validate(); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return entry, nil
 }
 
@@ -1286,6 +1298,9 @@ func (chk *PassiveHealthCheck) IsZero() bool {
 func (chk PassiveHealthCheck) Validate() error {
 	if chk.Interval < 0*time.Second {
 		return fmt.Errorf("passive health check interval cannot be negative")
+	}
+	if chk.MaxFailures > 1<<31 {
+		return fmt.Errorf("passive health check max_failures must be a non-negative integer")
 	}
 	if chk.EnforcingConsecutive5xx != nil && *chk.EnforcingConsecutive5xx > 100 {
 		return fmt.Errorf("passive health check enforcing_consecutive_5xx must be a percentage between 0 and 100")
