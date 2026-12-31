@@ -69,6 +69,9 @@ func parseAddress(raw string) (api.ServiceAddress, error) {
 		if err != nil {
 			return result, fmt.Errorf("Error parsing port %q: %v", portStr, err)
 		}
+		if port < 1 || port > 65535 {
+			return result, fmt.Errorf("Error parsing port %q: port must be between 1 and 65535", portStr)
+		}
 	}
 
 	result.Address = addr

@@ -88,6 +88,21 @@ func TestServiceAddressValue_Set(t *testing.T) {
 			expectedErr: `Error parsing port "notaport"`,
 		},
 		{
+			name:        "port zero",
+			input:       "8.8.8.8:0",
+			expectedErr: "port must be between 1 and 65535",
+		},
+		{
+			name:        "port too large",
+			input:       "8.8.8.8:65536",
+			expectedErr: "port must be between 1 and 65535",
+		},
+		{
+			name:        "port negative",
+			input:       "8.8.8.8:-1",
+			expectedErr: "port must be between 1 and 65535",
+		},
+		{
 			name:        "invalid address format",
 			input:       "too:many:colons",
 			expectedErr: "address too:many:colons: too many colons",
