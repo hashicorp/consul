@@ -14,3 +14,12 @@ func TestCommand_noTabs(t *testing.T) {
 		t.Fatal("help has tabs")
 	}
 }
+
+func TestIntentionHelpContainsGetExample(t *testing.T) {
+	cmd := New()
+	help := cmd.Help()
+	expected := "consul intention get web db"
+	if !strings.Contains(help, expected) {
+		t.Errorf("help text does not contain expected get example: %q", expected)
+	}
+}
