@@ -498,6 +498,22 @@ func TestDecodeConfigEntry_ServiceDefaults(t *testing.T) {
 // command/helpers/helpers_test.go:TestParseConfigEntry
 func TestDecodeConfigEntry(t *testing.T) {
 
+	// Regression: negative MaxFailures should be rejected
+	var rawNeg = map[string]interface{}{
+		"kind": "service-defaults",
+		"name": "web",
+		"upstream_config": map[string]interface{}{
+			"defaults": map[string]interface{}{
+				"passive_health_check": map[string]interface{}{
+					"max_failures": -1,
+				},
+			},
+		},
+	}
+	got, err := DecodeConfigEntry(rawNeg)
+	require.Error(t, err, "expected error for negative MaxFailures")
+	require.Nil(t, got)
+
 	for _, tc := range []struct {
 		name      string
 		camel     string
