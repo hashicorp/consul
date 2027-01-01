@@ -485,6 +485,48 @@ func TestPeeringService_Establish(t *testing.T) {
 		_, err = client2.Establish(ctx, &pbpeering.EstablishRequest{PeerName: "my-peer-s1", PeeringToken: tokenResp.PeeringToken})
 		require.Contains(t, err.Error(), "invalid peering establishment secret")
 	})
+
+	testutil.RunStep(t, "a refused establish leaves the existing peering intact", func(t *testing.T) {
+		// A token from another cluster has a different PeerID and server name.
+		// Establishing with it under the existing peering name must fail and
+		// must not overwrite the identity of the active peering.
+		s3 := newTestServer(t, func(conf *consul.Config) {
+			conf.NodeName = "s3"
+			conf.Datacenter = "dc3"
+			conf.PrimaryDatacenter = "dc3"
+		})
+		client3 := pbpeering.NewPeeringServiceClient(s3.ClientConn(t))
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		// Delete the peering s3 created so its establishment secret is stale.
+		badTokenResp, err := client3.GenerateToken(ctx, &pbpeering.GenerateTokenRequest{PeerName: "my-peer-s2-stale"})
+		require.NoError(t, err)
+		_, err = client3.PeeringDelete(ctx, &pbpeering.PeeringDeleteRequest{Name: "my-peer-s2-stale"})
+		require.NoError(t, err)
+
+		ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		before, err := client2.PeeringRead(ctx, &pbpeering.PeeringReadRequest{Name: "my-peer-s1"})
+		require.NoError(t, err)
+
+		_, err = client2.Establish(ctx, &pbpeering.EstablishRequest{PeerName: "my-peer-s1", PeeringToken: badTokenResp.PeeringToken})
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "invalid peering establishment secret")
+
+		ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		after, err := client2.PeeringRead(ctx, &pbpeering.PeeringReadRequest{Name: "my-peer-s1"})
+		require.NoError(t, err)
+		require.Equal(t, before.Peering.PeerID, after.Peering.PeerID)
+		require.Equal(t, before.Peering.PeerServerName, after.Peering.PeerServerName)
+		require.Equal(t, before.Peering.PeerCAPems, after.Peering.PeerCAPems)
+		require.Equal(t, before.Peering.Remote.Datacenter, after.Peering.Remote.Datacenter)
+		require.Equal(t, before.Peering.State, after.Peering.State)
+	})
 }
 
 func TestPeeringService_Establish_ThroughMeshGateway(t *testing.T) {

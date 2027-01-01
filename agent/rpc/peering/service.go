@@ -468,6 +468,15 @@ func (s *Server) Establish(
 	// If the request to exchange a secret fails then the peering will continue to exist.
 	// We do not undo this write because this call to establish may actually be a re-establish call
 	// for an active peering.
+	// Keep the previous identity fields so we can roll back if the secret
+	// exchange fails. Without this, a refused establish request (e.g. a stale
+	// token) would overwrite the PeerID, PeerServerName, PeerCAPems, Meta and
+	// Remote of an existing active peering, breaking it on the next reconnect.
+	var orig *pbpeering.Peering
+	if existing != nil {
+		orig = proto.Clone(existing).(*pbpeering.Peering)
+	}
+
 	writeReq := &pbpeering.PeeringWriteRequest{
 		Peering: peering,
 	}
@@ -477,6 +486,26 @@ func (s *Server) Establish(
 
 	exchangeResp, dialErrors := s.exchangeSecret(ctx, peering, tok.EstablishmentSecret)
 	if exchangeResp == nil {
+		// Restore the previous record so a refused re-establish does not
+		// corrupt an existing active peering.
+		if orig != nil {
+			restore := &pbpeering.Peering{
+				ID:                    orig.ID,
+				Name:                  orig.Name,
+				Partition:             orig.Partition,
+				PeerCAPems:            orig.PeerCAPems,
+				ManualServerAddresses: orig.ManualServerAddresses,
+				PeerServerAddresses:   orig.PeerServerAddresses,
+				PeerServerName:        orig.PeerServerName,
+				PeerID:                orig.PeerID,
+				Meta:                  orig.Meta,
+				Remote:                orig.Remote,
+				State:                 orig.State,
+			}
+			if restoreErr := s.Backend.PeeringWrite(&pbpeering.PeeringWriteRequest{Peering: restore}); restoreErr != nil {
+				return nil, fmt.Errorf("%w (also failed to restore peering: %v)", dialErrors, restoreErr)
+			}
+		}
 		return nil, dialErrors
 	}
 	peering.State = pbpeering.PeeringState_ESTABLISHING
