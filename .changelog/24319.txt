@@ -1,0 +1,3 @@
+```release-note:bug
+catalog: Re-registering a health check with a changed `Type` now stores the new type instead of treating the registration as a no-op.
+```
