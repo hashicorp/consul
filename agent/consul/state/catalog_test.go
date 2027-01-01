@@ -3486,6 +3486,27 @@ func TestStateStore_EnsureCheck(t *testing.T) {
 
 	// Index tables were updated
 	assert.Equal(t, uint64(5), catalogChecksMaxIndex(s.db.ReadTxn(), nil, ""))
+
+	// Changing only the check type must be treated as a modification.
+	check = &structs.HealthCheck{
+		Node:        "node1",
+		CheckID:     "check1",
+		Name:        "redis check",
+		Status:      api.HealthPassing,
+		Notes:       "test check",
+		Output:      "bbbmodified",
+		ServiceID:   "service1",
+		ServiceName: "redis",
+		Type:        "session",
+	}
+	if err := s.EnsureCheck(6, check); err != nil {
+		t.Fatalf("err: %s", err)
+	}
+	testCheckOutput(t, 6, 6, "bbbmodified")
+	_, checks, err = s.NodeChecks(nil, "node1", nil, "")
+	require.NoError(t, err)
+	require.Equal(t, "session", checks[0].Type)
+	assert.Equal(t, uint64(6), catalogChecksMaxIndex(s.db.ReadTxn(), nil, ""))
 }
 
 func TestStateStore_EnsureCheck_defaultStatus(t *testing.T) {
