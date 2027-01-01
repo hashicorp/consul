@@ -1310,6 +1310,19 @@ func TestServiceResolverConfigEntry(t *testing.T) {
 			validateErr: `Redirect.ServiceSubset defined without Redirect.Service`,
 		},
 		{
+			name: "redirect with peer and an invalid subset name",
+			entry: &ServiceResolverConfigEntry{
+				Kind: ServiceResolver,
+				Name: "test",
+				Redirect: &ServiceResolverRedirect{
+					Service:       "web",
+					Peer:          "peer-a",
+					ServiceSubset: "Not_Valid",
+				},
+			},
+			validateErr: `Redirect.ServiceSubset "Not_Valid" is invalid`,
+		},
+		{
 			name: "redirect with peer, service and subset is allowed",
 			entry: &ServiceResolverConfigEntry{
 				Kind: ServiceResolver,
@@ -1483,6 +1496,19 @@ func TestServiceResolverConfigEntry(t *testing.T) {
 				},
 			},
 			validateErr: `Bad Failover["*"].Targets[0]: ServiceSubset "subset" is not a valid subset of "test"`,
+		},
+		{
+			name: "failover target with Peer and an invalid ServiceSubset name",
+			entry: &ServiceResolverConfigEntry{
+				Kind: ServiceResolver,
+				Name: "test",
+				Failover: map[string]ServiceResolverFailover{
+					"*": {
+						Targets: []ServiceResolverFailoverTarget{{Peer: "peer-a", ServiceSubset: "Not_Valid"}},
+					},
+				},
+			},
+			validateErr: `Bad Failover["*"].Targets[0]: ServiceSubset "Not_Valid" is invalid`,
 		},
 		{
 			name: "failover targets can have Peer and ServiceSubset",

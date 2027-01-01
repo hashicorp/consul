@@ -1282,6 +1282,11 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 			if r.Peer != "" {
 				return fmt.Errorf("Redirect.Peer defined without Redirect.Service")
 			}
+		case r.ServiceSubset != "" && r.Peer != "":
+			// The exporter defines the subset, so only its name can be checked here.
+			if err := validateServiceSubset(r.ServiceSubset); err != nil {
+				return fmt.Errorf("Redirect.ServiceSubset %q is invalid: %v", r.ServiceSubset, err)
+			}
 		case r.ServiceSubset != "" && r.Peer == "" && (r.Service == "" || r.Service == e.Name):
 			if !isSubset(r.ServiceSubset) {
 				return fmt.Errorf("Redirect.ServiceSubset %q is not a valid subset of %q", r.ServiceSubset, e.Name)
@@ -1363,6 +1368,11 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 					return errors.New(errorPrefix + "Peer cannot be set with Datacenter")
 				case target.Partition != "" && target.Datacenter != "":
 					return errors.New(errorPrefix + "Partition cannot be set with Datacenter")
+				case target.ServiceSubset != "" && target.Peer != "":
+					// The exporter defines the subset, so only its name can be checked here.
+					if err := validateServiceSubset(target.ServiceSubset); err != nil {
+						return fmt.Errorf("%sServiceSubset %q is invalid: %v", errorPrefix, target.ServiceSubset, err)
+					}
 				case target.ServiceSubset != "" && target.Peer == "" && (target.Service == "" || target.Service == e.Name):
 					if !isSubset(target.ServiceSubset) {
 						return fmt.Errorf("%sServiceSubset %q is not a valid subset of %q", errorPrefix, target.ServiceSubset, e.Name)
