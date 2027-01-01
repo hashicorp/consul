@@ -2176,6 +2176,7 @@ func (c *HealthCheck) IsSame(other *HealthCheck) bool {
 		c.Status != other.Status ||
 		c.Notes != other.Notes ||
 		c.Output != other.Output ||
+		c.Type != other.Type ||
 		c.ServiceID != other.ServiceID ||
 		c.ServiceName != other.ServiceName ||
 		!reflect.DeepEqual(c.ServiceTags, other.ServiceTags) ||

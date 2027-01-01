@@ -1802,6 +1802,12 @@ func TestStructs_HealthCheck_IsSame(t *testing.T) {
 			},
 		},
 		{
+			name: "Type",
+			setup: func(hc *HealthCheck) {
+				hc.Type = "session"
+			},
+		},
+		{
 			name: "ServiceID",
 			setup: func(hc *HealthCheck) {
 				hc.ServiceID = "XXX"
