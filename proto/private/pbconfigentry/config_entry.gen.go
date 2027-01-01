@@ -408,6 +408,14 @@ func ExportedServicesServiceToStructs(s *ExportedServicesService, t *structs.Exp
 			}
 		}
 	}
+	{
+		t.Subsets = make([]structs.ExportedServiceSubset, len(s.Subsets))
+		for i := range s.Subsets {
+			if s.Subsets[i] != nil {
+				ExportedServicesSubsetToStructs(s.Subsets[i], &t.Subsets[i])
+			}
+		}
+	}
 }
 func ExportedServicesServiceFromStructs(t *structs.ExportedService, s *ExportedServicesService) {
 	if s == nil {
@@ -425,6 +433,28 @@ func ExportedServicesServiceFromStructs(t *structs.ExportedService, s *ExportedS
 			}
 		}
 	}
+	{
+		s.Subsets = make([]*ExportedServicesSubset, len(t.Subsets))
+		for i := range t.Subsets {
+			{
+				var x ExportedServicesSubset
+				ExportedServicesSubsetFromStructs(&t.Subsets[i], &x)
+				s.Subsets[i] = &x
+			}
+		}
+	}
+}
+func ExportedServicesSubsetToStructs(s *ExportedServicesSubset, t *structs.ExportedServiceSubset) {
+	if s == nil {
+		return
+	}
+	t.Name = s.Name
+}
+func ExportedServicesSubsetFromStructs(t *structs.ExportedServiceSubset, s *ExportedServicesSubset) {
+	if s == nil {
+		return
+	}
+	s.Name = t.Name
 }
 func ExposeConfigToStructs(s *ExposeConfig, t *structs.ExposeConfig) {
 	if s == nil {

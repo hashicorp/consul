@@ -1298,16 +1298,41 @@ func TestServiceResolverConfigEntry(t *testing.T) {
 			validateErr: `Redirect.ServiceSubset "gone" is not a valid subset of "test"`,
 		},
 		{
-			name: "redirect with peer and subset",
+			name: "redirect with peer and subset but no service",
 			entry: &ServiceResolverConfigEntry{
 				Kind: ServiceResolver,
 				Name: "test",
 				Redirect: &ServiceResolverRedirect{
-					Peer:          "cluster-01",
+					Peer:          "peer-a",
 					ServiceSubset: "gone",
 				},
 			},
-			validateErr: `Redirect.Peer cannot be set with Redirect.ServiceSubset`,
+			validateErr: `Redirect.ServiceSubset defined without Redirect.Service`,
+		},
+		{
+			name: "redirect with peer and an invalid subset name",
+			entry: &ServiceResolverConfigEntry{
+				Kind: ServiceResolver,
+				Name: "test",
+				Redirect: &ServiceResolverRedirect{
+					Service:       "web",
+					Peer:          "peer-a",
+					ServiceSubset: "Not_Valid",
+				},
+			},
+			validateErr: `Redirect.ServiceSubset "Not_Valid" is invalid`,
+		},
+		{
+			name: "redirect with peer, service and subset is allowed",
+			entry: &ServiceResolverConfigEntry{
+				Kind: ServiceResolver,
+				Name: "test",
+				Redirect: &ServiceResolverRedirect{
+					Service:       "web",
+					Peer:          "peer-a",
+					ServiceSubset: "v2",
+				},
+			},
 		},
 		{
 			name: "redirect with peer and datacenter",
@@ -1473,17 +1498,29 @@ func TestServiceResolverConfigEntry(t *testing.T) {
 			validateErr: `Bad Failover["*"].Targets[0]: ServiceSubset "subset" is not a valid subset of "test"`,
 		},
 		{
-			name: "failover targets can't have Peer and ServiceSubset",
+			name: "failover target with Peer and an invalid ServiceSubset name",
 			entry: &ServiceResolverConfigEntry{
 				Kind: ServiceResolver,
 				Name: "test",
 				Failover: map[string]ServiceResolverFailover{
 					"*": {
-						Targets: []ServiceResolverFailoverTarget{{Peer: "cluster-01", ServiceSubset: "subset"}},
+						Targets: []ServiceResolverFailoverTarget{{Peer: "peer-a", ServiceSubset: "Not_Valid"}},
 					},
 				},
 			},
-			validateErr: `Bad Failover["*"].Targets[0]: Peer cannot be set with ServiceSubset`,
+			validateErr: `Bad Failover["*"].Targets[0]: ServiceSubset "Not_Valid" is invalid`,
+		},
+		{
+			name: "failover targets can have Peer and ServiceSubset",
+			entry: &ServiceResolverConfigEntry{
+				Kind: ServiceResolver,
+				Name: "test",
+				Failover: map[string]ServiceResolverFailover{
+					"*": {
+						Targets: []ServiceResolverFailoverTarget{{Peer: "peer-a", ServiceSubset: "subset"}},
+					},
+				},
+			},
 		},
 		{
 			name: "failover targets can't have Peer and Datacenter",
@@ -2842,4 +2879,66 @@ func TestIsValidRetryCondition(t *testing.T) {
 	assert.True(t, isValidRetryCondition("internal"))
 	assert.True(t, isValidRetryCondition("resource-exhausted"))
 	assert.True(t, isValidRetryCondition("unavailable"))
+}
+
+func TestServiceResolverConfigEntry_UsesPeeringSubsets(t *testing.T) {
+	cases := map[string]struct {
+		entry *ServiceResolverConfigEntry
+		want  bool
+	}{
+		"empty": {
+			entry: &ServiceResolverConfigEntry{Kind: ServiceResolver, Name: "web"},
+			want:  false,
+		},
+		"local subset redirect": {
+			entry: &ServiceResolverConfigEntry{
+				Kind:     ServiceResolver,
+				Name:     "web",
+				Subsets:  map[string]ServiceResolverSubset{"v1": {Filter: "Service.Meta.version == v1"}},
+				Redirect: &ServiceResolverRedirect{Service: "web", ServiceSubset: "v1"},
+			},
+			want: false,
+		},
+		"peer redirect without subset": {
+			entry: &ServiceResolverConfigEntry{
+				Kind:     ServiceResolver,
+				Name:     "web",
+				Redirect: &ServiceResolverRedirect{Service: "web", Peer: "peer-a"},
+			},
+			want: false,
+		},
+		"peer redirect with subset": {
+			entry: &ServiceResolverConfigEntry{
+				Kind:     ServiceResolver,
+				Name:     "web",
+				Redirect: &ServiceResolverRedirect{Service: "web", Peer: "peer-a", ServiceSubset: "v1"},
+			},
+			want: true,
+		},
+		"peer failover target without subset": {
+			entry: &ServiceResolverConfigEntry{
+				Kind: ServiceResolver,
+				Name: "web",
+				Failover: map[string]ServiceResolverFailover{
+					"*": {Targets: []ServiceResolverFailoverTarget{{Peer: "peer-a"}}},
+				},
+			},
+			want: false,
+		},
+		"peer failover target with subset": {
+			entry: &ServiceResolverConfigEntry{
+				Kind: ServiceResolver,
+				Name: "web",
+				Failover: map[string]ServiceResolverFailover{
+					"*": {Targets: []ServiceResolverFailoverTarget{{Peer: "peer-a", ServiceSubset: "v1"}}},
+				},
+			},
+			want: true,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, tc.want, tc.entry.UsesPeeringSubsets())
+		})
+	}
 }

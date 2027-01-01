@@ -1564,6 +1564,16 @@ message ExportedServicesService {
   string Name = 1;
   string Namespace = 2;
   repeated ExportedServicesConsumer Consumers = 3;
+  repeated ExportedServicesSubset Subsets = 4;
+}
+
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.ExportedServiceSubset
+// output=config_entry.gen.go
+// name=Structs
+message ExportedServicesSubset {
+  string Name = 1;
 }
 
 // mog annotation:

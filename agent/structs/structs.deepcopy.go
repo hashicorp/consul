@@ -355,6 +355,10 @@ func (o *ExportedServicesConfigEntry) DeepCopy() *ExportedServicesConfigEntry {
 				cp.Services[i2].Consumers = make([]ServiceConsumer, len(o.Services[i2].Consumers))
 				copy(cp.Services[i2].Consumers, o.Services[i2].Consumers)
 			}
+			if o.Services[i2].Subsets != nil {
+				cp.Services[i2].Subsets = make([]ExportedServiceSubset, len(o.Services[i2].Subsets))
+				copy(cp.Services[i2].Subsets, o.Services[i2].Subsets)
+			}
 		}
 	}
 	if o.Meta != nil {

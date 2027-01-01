@@ -15,10 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-bexpr"
-	"github.com/hashicorp/go-multierror"
 	"github.com/mitchellh/copystructure"
 	"github.com/mitchellh/hashstructure"
+
+	"github.com/hashicorp/go-bexpr"
+	"github.com/hashicorp/go-multierror"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
@@ -1127,6 +1128,24 @@ func (e *ServiceResolverConfigEntry) SubsetExists(name string) bool {
 	return ok
 }
 
+// UsesPeeringSubsets reports whether the resolver names a subset of a peered
+// service, in a redirect or a failover target. That requires the
+// peering-subset-failover feature gate. A subset inherited by a peer target
+// is not visible here because it is resolved at compile time.
+func (e *ServiceResolverConfigEntry) UsesPeeringSubsets() bool {
+	if r := e.Redirect; r != nil && r.Peer != "" && r.ServiceSubset != "" {
+		return true
+	}
+	for _, f := range e.Failover {
+		for _, t := range f.Targets {
+			if t.Peer != "" && t.ServiceSubset != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (e *ServiceResolverConfigEntry) IsDefault() bool {
 	return e.DefaultSubset == "" &&
 		len(e.Subsets) == 0 &&
@@ -1246,8 +1265,6 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 			return fmt.Errorf("Redirect.Partition cannot be set with Redirect.SamenessGroup")
 		case r.SamenessGroup != "" && r.Datacenter != "":
 			return fmt.Errorf("Redirect.SamenessGroup cannot be set with Redirect.Datacenter")
-		case r.Peer != "" && r.ServiceSubset != "":
-			return fmt.Errorf("Redirect.Peer cannot be set with Redirect.ServiceSubset")
 		case r.Peer != "" && r.Partition != "":
 			return fmt.Errorf("Redirect.Partition cannot be set with Redirect.Peer")
 		case r.Peer != "" && r.Datacenter != "":
@@ -1265,7 +1282,12 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 			if r.Peer != "" {
 				return fmt.Errorf("Redirect.Peer defined without Redirect.Service")
 			}
-		case r.ServiceSubset != "" && (r.Service == "" || r.Service == e.Name):
+		case r.ServiceSubset != "" && r.Peer != "":
+			// The exporter defines the subset, so only its name can be checked here.
+			if err := validateServiceSubset(r.ServiceSubset); err != nil {
+				return fmt.Errorf("Redirect.ServiceSubset %q is invalid: %v", r.ServiceSubset, err)
+			}
+		case r.ServiceSubset != "" && r.Peer == "" && (r.Service == "" || r.Service == e.Name):
 			if !isSubset(r.ServiceSubset) {
 				return fmt.Errorf("Redirect.ServiceSubset %q is not a valid subset of %q", r.ServiceSubset, e.Name)
 			}
@@ -1340,15 +1362,18 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 				}
 
 				switch {
-				case target.Peer != "" && target.ServiceSubset != "":
-					return errors.New(errorPrefix + "Peer cannot be set with ServiceSubset")
 				case target.Peer != "" && target.Partition != "":
 					return errors.New(errorPrefix + "Partition cannot be set with Peer")
 				case target.Peer != "" && target.Datacenter != "":
 					return errors.New(errorPrefix + "Peer cannot be set with Datacenter")
 				case target.Partition != "" && target.Datacenter != "":
 					return errors.New(errorPrefix + "Partition cannot be set with Datacenter")
-				case target.ServiceSubset != "" && (target.Service == "" || target.Service == e.Name):
+				case target.ServiceSubset != "" && target.Peer != "":
+					// The exporter defines the subset, so only its name can be checked here.
+					if err := validateServiceSubset(target.ServiceSubset); err != nil {
+						return fmt.Errorf("%sServiceSubset %q is invalid: %v", errorPrefix, target.ServiceSubset, err)
+					}
+				case target.ServiceSubset != "" && target.Peer == "" && (target.Service == "" || target.Service == e.Name):
 					if !isSubset(target.ServiceSubset) {
 						return fmt.Errorf("%sServiceSubset %q is not a valid subset of %q", errorPrefix, target.ServiceSubset, e.Name)
 					}
