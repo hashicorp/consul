@@ -1,0 +1,3 @@
+```release-note:bug
+peering: A refused `peering establish` request no longer overwrites the peer ID, server name, CA and metadata of an existing active peering.
+```
