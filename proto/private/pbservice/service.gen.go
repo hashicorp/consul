@@ -321,6 +321,14 @@ func PeeringServiceMetaToStructs(s *PeeringServiceMeta, t *structs.PeeringServic
 	t.SNI = s.SNI
 	t.SpiffeID = s.SpiffeID
 	t.Protocol = s.Protocol
+	{
+		t.Subsets = make([]structs.PeeringServiceSubsetMeta, len(s.Subsets))
+		for i := range s.Subsets {
+			if s.Subsets[i] != nil {
+				PeeringServiceSubsetMetaToStructs(s.Subsets[i], &t.Subsets[i])
+			}
+		}
+	}
 }
 func PeeringServiceMetaFromStructs(t *structs.PeeringServiceMeta, s *PeeringServiceMeta) {
 	if s == nil {
@@ -329,6 +337,30 @@ func PeeringServiceMetaFromStructs(t *structs.PeeringServiceMeta, s *PeeringServ
 	s.SNI = t.SNI
 	s.SpiffeID = t.SpiffeID
 	s.Protocol = t.Protocol
+	{
+		s.Subsets = make([]*PeeringServiceSubsetMeta, len(t.Subsets))
+		for i := range t.Subsets {
+			{
+				var x PeeringServiceSubsetMeta
+				PeeringServiceSubsetMetaFromStructs(&t.Subsets[i], &x)
+				s.Subsets[i] = &x
+			}
+		}
+	}
+}
+func PeeringServiceSubsetMetaToStructs(s *PeeringServiceSubsetMeta, t *structs.PeeringServiceSubsetMeta) {
+	if s == nil {
+		return
+	}
+	t.Name = s.Name
+	t.SNI = s.SNI
+}
+func PeeringServiceSubsetMetaFromStructs(t *structs.PeeringServiceSubsetMeta, s *PeeringServiceSubsetMeta) {
+	if s == nil {
+		return
+	}
+	s.Name = t.Name
+	s.SNI = t.SNI
 }
 func ServiceAIToStructs(s *ServiceAI, t *structs.ServiceAI) {
 	if s == nil {

@@ -1129,10 +1129,11 @@ func (x *AIAgentInterceptor) GetPort() int32 {
 // output=service.gen.go
 // name=Structs
 type PeeringServiceMeta struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SNI           []string               `protobuf:"bytes,1,rep,name=SNI,proto3" json:"SNI,omitempty"`
-	SpiffeID      []string               `protobuf:"bytes,2,rep,name=SpiffeID,proto3" json:"SpiffeID,omitempty"`
-	Protocol      string                 `protobuf:"bytes,3,opt,name=Protocol,proto3" json:"Protocol,omitempty"`
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	SNI           []string                    `protobuf:"bytes,1,rep,name=SNI,proto3" json:"SNI,omitempty"`
+	SpiffeID      []string                    `protobuf:"bytes,2,rep,name=SpiffeID,proto3" json:"SpiffeID,omitempty"`
+	Protocol      string                      `protobuf:"bytes,3,opt,name=Protocol,proto3" json:"Protocol,omitempty"`
+	Subsets       []*PeeringServiceSubsetMeta `protobuf:"bytes,4,rep,name=Subsets,proto3" json:"Subsets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1188,6 +1189,72 @@ func (x *PeeringServiceMeta) GetProtocol() string {
 	return ""
 }
 
+func (x *PeeringServiceMeta) GetSubsets() []*PeeringServiceSubsetMeta {
+	if x != nil {
+		return x.Subsets
+	}
+	return nil
+}
+
+// PeeringServiceSubsetMeta is one subset an exporting peer advertises.
+//
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.PeeringServiceSubsetMeta
+// output=service.gen.go
+// name=Structs
+type PeeringServiceSubsetMeta struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=Name,proto3" json:"Name,omitempty"`
+	SNI           string                 `protobuf:"bytes,2,opt,name=SNI,proto3" json:"SNI,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeeringServiceSubsetMeta) Reset() {
+	*x = PeeringServiceSubsetMeta{}
+	mi := &file_private_pbservice_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeeringServiceSubsetMeta) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeeringServiceSubsetMeta) ProtoMessage() {}
+
+func (x *PeeringServiceSubsetMeta) ProtoReflect() protoreflect.Message {
+	mi := &file_private_pbservice_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeeringServiceSubsetMeta.ProtoReflect.Descriptor instead.
+func (*PeeringServiceSubsetMeta) Descriptor() ([]byte, []int) {
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PeeringServiceSubsetMeta) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PeeringServiceSubsetMeta) GetSNI() string {
+	if x != nil {
+		return x.SNI
+	}
+	return ""
+}
+
 // ExposeConfig describes HTTP paths to expose through Envoy outside of Connect.
 // Users can expose individual paths and/or all HTTP/GRPC paths for checks.
 //
@@ -1210,7 +1277,7 @@ type ExposeConfig struct {
 
 func (x *ExposeConfig) Reset() {
 	*x = ExposeConfig{}
-	mi := &file_private_pbservice_service_proto_msgTypes[14]
+	mi := &file_private_pbservice_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1222,7 +1289,7 @@ func (x *ExposeConfig) String() string {
 func (*ExposeConfig) ProtoMessage() {}
 
 func (x *ExposeConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[14]
+	mi := &file_private_pbservice_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1235,7 +1302,7 @@ func (x *ExposeConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExposeConfig.ProtoReflect.Descriptor instead.
 func (*ExposeConfig) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{14}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ExposeConfig) GetChecks() bool {
@@ -1278,7 +1345,7 @@ type ExposePath struct {
 
 func (x *ExposePath) Reset() {
 	*x = ExposePath{}
-	mi := &file_private_pbservice_service_proto_msgTypes[15]
+	mi := &file_private_pbservice_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1290,7 +1357,7 @@ func (x *ExposePath) String() string {
 func (*ExposePath) ProtoMessage() {}
 
 func (x *ExposePath) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[15]
+	mi := &file_private_pbservice_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1303,7 +1370,7 @@ func (x *ExposePath) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExposePath.ProtoReflect.Descriptor instead.
 func (*ExposePath) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{15}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ExposePath) GetListenerPort() int32 {
@@ -1356,7 +1423,7 @@ type MeshGatewayConfig struct {
 
 func (x *MeshGatewayConfig) Reset() {
 	*x = MeshGatewayConfig{}
-	mi := &file_private_pbservice_service_proto_msgTypes[16]
+	mi := &file_private_pbservice_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1368,7 +1435,7 @@ func (x *MeshGatewayConfig) String() string {
 func (*MeshGatewayConfig) ProtoMessage() {}
 
 func (x *MeshGatewayConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[16]
+	mi := &file_private_pbservice_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1381,7 +1448,7 @@ func (x *MeshGatewayConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeshGatewayConfig.ProtoReflect.Descriptor instead.
 func (*MeshGatewayConfig) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{16}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MeshGatewayConfig) GetMode() string {
@@ -1410,7 +1477,7 @@ type TransparentProxyConfig struct {
 
 func (x *TransparentProxyConfig) Reset() {
 	*x = TransparentProxyConfig{}
-	mi := &file_private_pbservice_service_proto_msgTypes[17]
+	mi := &file_private_pbservice_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1489,7 @@ func (x *TransparentProxyConfig) String() string {
 func (*TransparentProxyConfig) ProtoMessage() {}
 
 func (x *TransparentProxyConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[17]
+	mi := &file_private_pbservice_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,7 +1502,7 @@ func (x *TransparentProxyConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransparentProxyConfig.ProtoReflect.Descriptor instead.
 func (*TransparentProxyConfig) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{17}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TransparentProxyConfig) GetOutboundListenerPort() int32 {
@@ -1473,7 +1540,7 @@ type AccessLogsConfig struct {
 
 func (x *AccessLogsConfig) Reset() {
 	*x = AccessLogsConfig{}
-	mi := &file_private_pbservice_service_proto_msgTypes[18]
+	mi := &file_private_pbservice_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1485,7 +1552,7 @@ func (x *AccessLogsConfig) String() string {
 func (*AccessLogsConfig) ProtoMessage() {}
 
 func (x *AccessLogsConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[18]
+	mi := &file_private_pbservice_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1498,7 +1565,7 @@ func (x *AccessLogsConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessLogsConfig.ProtoReflect.Descriptor instead.
 func (*AccessLogsConfig) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{18}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AccessLogsConfig) GetEnabled() bool {
@@ -1604,7 +1671,7 @@ type ServiceDefinition struct {
 
 func (x *ServiceDefinition) Reset() {
 	*x = ServiceDefinition{}
-	mi := &file_private_pbservice_service_proto_msgTypes[19]
+	mi := &file_private_pbservice_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1616,7 +1683,7 @@ func (x *ServiceDefinition) String() string {
 func (*ServiceDefinition) ProtoMessage() {}
 
 func (x *ServiceDefinition) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[19]
+	mi := &file_private_pbservice_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1629,7 +1696,7 @@ func (x *ServiceDefinition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceDefinition.ProtoReflect.Descriptor instead.
 func (*ServiceDefinition) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{19}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ServiceDefinition) GetKind() string {
@@ -1793,7 +1860,7 @@ type ServicePort struct {
 
 func (x *ServicePort) Reset() {
 	*x = ServicePort{}
-	mi := &file_private_pbservice_service_proto_msgTypes[20]
+	mi := &file_private_pbservice_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +1872,7 @@ func (x *ServicePort) String() string {
 func (*ServicePort) ProtoMessage() {}
 
 func (x *ServicePort) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[20]
+	mi := &file_private_pbservice_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +1885,7 @@ func (x *ServicePort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServicePort.ProtoReflect.Descriptor instead.
 func (*ServicePort) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{20}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ServicePort) GetPort() int32 {
@@ -1854,7 +1921,7 @@ type ServiceAddress struct {
 
 func (x *ServiceAddress) Reset() {
 	*x = ServiceAddress{}
-	mi := &file_private_pbservice_service_proto_msgTypes[21]
+	mi := &file_private_pbservice_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1866,7 +1933,7 @@ func (x *ServiceAddress) String() string {
 func (*ServiceAddress) ProtoMessage() {}
 
 func (x *ServiceAddress) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[21]
+	mi := &file_private_pbservice_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1879,7 +1946,7 @@ func (x *ServiceAddress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceAddress.ProtoReflect.Descriptor instead.
 func (*ServiceAddress) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{21}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ServiceAddress) GetAddress() string {
@@ -1909,7 +1976,7 @@ type Weights struct {
 
 func (x *Weights) Reset() {
 	*x = Weights{}
-	mi := &file_private_pbservice_service_proto_msgTypes[22]
+	mi := &file_private_pbservice_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1921,7 +1988,7 @@ func (x *Weights) String() string {
 func (*Weights) ProtoMessage() {}
 
 func (x *Weights) ProtoReflect() protoreflect.Message {
-	mi := &file_private_pbservice_service_proto_msgTypes[22]
+	mi := &file_private_pbservice_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1934,7 +2001,7 @@ func (x *Weights) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Weights.ProtoReflect.Descriptor instead.
 func (*Weights) Descriptor() ([]byte, []int) {
-	return file_private_pbservice_service_proto_rawDescGZIP(), []int{22}
+	return file_private_pbservice_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Weights) GetPassing() int32 {
@@ -2033,11 +2100,15 @@ const file_private_pbservice_service_proto_rawDesc = "" +
 	"\x12ToolCallsPerMinute\x18\x01 \x01(\x05R\x12ToolCallsPerMinute\x12*\n" +
 	"\x10ToolCallsPerHour\x18\x02 \x01(\x05R\x10ToolCallsPerHour\"(\n" +
 	"\x12AIAgentInterceptor\x12\x12\n" +
-	"\x04Port\x18\x01 \x01(\x05R\x04Port\"^\n" +
+	"\x04Port\x18\x01 \x01(\x05R\x04Port\"\xb5\x01\n" +
 	"\x12PeeringServiceMeta\x12\x10\n" +
 	"\x03SNI\x18\x01 \x03(\tR\x03SNI\x12\x1a\n" +
 	"\bSpiffeID\x18\x02 \x03(\tR\bSpiffeID\x12\x1a\n" +
-	"\bProtocol\x18\x03 \x01(\tR\bProtocol\"k\n" +
+	"\bProtocol\x18\x03 \x01(\tR\bProtocol\x12U\n" +
+	"\aSubsets\x18\x04 \x03(\v2;.hashicorp.consul.internal.service.PeeringServiceSubsetMetaR\aSubsets\"@\n" +
+	"\x18PeeringServiceSubsetMeta\x12\x12\n" +
+	"\x04Name\x18\x01 \x01(\tR\x04Name\x12\x10\n" +
+	"\x03SNI\x18\x02 \x01(\tR\x03SNI\"k\n" +
 	"\fExposeConfig\x12\x16\n" +
 	"\x06Checks\x18\x01 \x01(\bR\x06Checks\x12C\n" +
 	"\x05Paths\x18\x02 \x03(\v2-.hashicorp.consul.internal.service.ExposePathR\x05Paths\"\xb0\x01\n" +
@@ -2118,51 +2189,52 @@ func file_private_pbservice_service_proto_rawDescGZIP() []byte {
 	return file_private_pbservice_service_proto_rawDescData
 }
 
-var file_private_pbservice_service_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_private_pbservice_service_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_private_pbservice_service_proto_goTypes = []any{
-	(*ConnectProxyConfig)(nil),      // 0: hashicorp.consul.internal.service.ConnectProxyConfig
-	(*Upstream)(nil),                // 1: hashicorp.consul.internal.service.Upstream
-	(*ServiceConnect)(nil),          // 2: hashicorp.consul.internal.service.ServiceConnect
-	(*ServiceAI)(nil),               // 3: hashicorp.consul.internal.service.ServiceAI
-	(*AIInferenceModel)(nil),        // 4: hashicorp.consul.internal.service.AIInferenceModel
-	(*AIModelDefaults)(nil),         // 5: hashicorp.consul.internal.service.AIModelDefaults
-	(*AIMCPServer)(nil),             // 6: hashicorp.consul.internal.service.AIMCPServer
-	(*AIAgent)(nil),                 // 7: hashicorp.consul.internal.service.AIAgent
-	(*AIAgentInference)(nil),        // 8: hashicorp.consul.internal.service.AIAgentInference
-	(*AIAgentMCP)(nil),              // 9: hashicorp.consul.internal.service.AIAgentMCP
-	(*AIAgentMCPHITL)(nil),          // 10: hashicorp.consul.internal.service.AIAgentMCPHITL
-	(*AIAgentRateLimits)(nil),       // 11: hashicorp.consul.internal.service.AIAgentRateLimits
-	(*AIAgentInterceptor)(nil),      // 12: hashicorp.consul.internal.service.AIAgentInterceptor
-	(*PeeringServiceMeta)(nil),      // 13: hashicorp.consul.internal.service.PeeringServiceMeta
-	(*ExposeConfig)(nil),            // 14: hashicorp.consul.internal.service.ExposeConfig
-	(*ExposePath)(nil),              // 15: hashicorp.consul.internal.service.ExposePath
-	(*MeshGatewayConfig)(nil),       // 16: hashicorp.consul.internal.service.MeshGatewayConfig
-	(*TransparentProxyConfig)(nil),  // 17: hashicorp.consul.internal.service.TransparentProxyConfig
-	(*AccessLogsConfig)(nil),        // 18: hashicorp.consul.internal.service.AccessLogsConfig
-	(*ServiceDefinition)(nil),       // 19: hashicorp.consul.internal.service.ServiceDefinition
-	(*ServicePort)(nil),             // 20: hashicorp.consul.internal.service.ServicePort
-	(*ServiceAddress)(nil),          // 21: hashicorp.consul.internal.service.ServiceAddress
-	(*Weights)(nil),                 // 22: hashicorp.consul.internal.service.Weights
-	nil,                             // 23: hashicorp.consul.internal.service.ServiceDefinition.TaggedAddressesEntry
-	nil,                             // 24: hashicorp.consul.internal.service.ServiceDefinition.MetaEntry
-	(*structpb.Struct)(nil),         // 25: google.protobuf.Struct
-	(*pbcommon.EnvoyExtension)(nil), // 26: hashicorp.consul.internal.common.EnvoyExtension
-	(*CheckType)(nil),               // 27: hashicorp.consul.internal.service.CheckType
-	(*pbcommon.EnterpriseMeta)(nil), // 28: hashicorp.consul.internal.common.EnterpriseMeta
-	(*pbcommon.Locality)(nil),       // 29: hashicorp.consul.internal.common.Locality
+	(*ConnectProxyConfig)(nil),       // 0: hashicorp.consul.internal.service.ConnectProxyConfig
+	(*Upstream)(nil),                 // 1: hashicorp.consul.internal.service.Upstream
+	(*ServiceConnect)(nil),           // 2: hashicorp.consul.internal.service.ServiceConnect
+	(*ServiceAI)(nil),                // 3: hashicorp.consul.internal.service.ServiceAI
+	(*AIInferenceModel)(nil),         // 4: hashicorp.consul.internal.service.AIInferenceModel
+	(*AIModelDefaults)(nil),          // 5: hashicorp.consul.internal.service.AIModelDefaults
+	(*AIMCPServer)(nil),              // 6: hashicorp.consul.internal.service.AIMCPServer
+	(*AIAgent)(nil),                  // 7: hashicorp.consul.internal.service.AIAgent
+	(*AIAgentInference)(nil),         // 8: hashicorp.consul.internal.service.AIAgentInference
+	(*AIAgentMCP)(nil),               // 9: hashicorp.consul.internal.service.AIAgentMCP
+	(*AIAgentMCPHITL)(nil),           // 10: hashicorp.consul.internal.service.AIAgentMCPHITL
+	(*AIAgentRateLimits)(nil),        // 11: hashicorp.consul.internal.service.AIAgentRateLimits
+	(*AIAgentInterceptor)(nil),       // 12: hashicorp.consul.internal.service.AIAgentInterceptor
+	(*PeeringServiceMeta)(nil),       // 13: hashicorp.consul.internal.service.PeeringServiceMeta
+	(*PeeringServiceSubsetMeta)(nil), // 14: hashicorp.consul.internal.service.PeeringServiceSubsetMeta
+	(*ExposeConfig)(nil),             // 15: hashicorp.consul.internal.service.ExposeConfig
+	(*ExposePath)(nil),               // 16: hashicorp.consul.internal.service.ExposePath
+	(*MeshGatewayConfig)(nil),        // 17: hashicorp.consul.internal.service.MeshGatewayConfig
+	(*TransparentProxyConfig)(nil),   // 18: hashicorp.consul.internal.service.TransparentProxyConfig
+	(*AccessLogsConfig)(nil),         // 19: hashicorp.consul.internal.service.AccessLogsConfig
+	(*ServiceDefinition)(nil),        // 20: hashicorp.consul.internal.service.ServiceDefinition
+	(*ServicePort)(nil),              // 21: hashicorp.consul.internal.service.ServicePort
+	(*ServiceAddress)(nil),           // 22: hashicorp.consul.internal.service.ServiceAddress
+	(*Weights)(nil),                  // 23: hashicorp.consul.internal.service.Weights
+	nil,                              // 24: hashicorp.consul.internal.service.ServiceDefinition.TaggedAddressesEntry
+	nil,                              // 25: hashicorp.consul.internal.service.ServiceDefinition.MetaEntry
+	(*structpb.Struct)(nil),          // 26: google.protobuf.Struct
+	(*pbcommon.EnvoyExtension)(nil),  // 27: hashicorp.consul.internal.common.EnvoyExtension
+	(*CheckType)(nil),                // 28: hashicorp.consul.internal.service.CheckType
+	(*pbcommon.EnterpriseMeta)(nil),  // 29: hashicorp.consul.internal.common.EnterpriseMeta
+	(*pbcommon.Locality)(nil),        // 30: hashicorp.consul.internal.common.Locality
 }
 var file_private_pbservice_service_proto_depIdxs = []int32{
-	20, // 0: hashicorp.consul.internal.service.ConnectProxyConfig.LocalServicePorts:type_name -> hashicorp.consul.internal.service.ServicePort
-	25, // 1: hashicorp.consul.internal.service.ConnectProxyConfig.Config:type_name -> google.protobuf.Struct
+	21, // 0: hashicorp.consul.internal.service.ConnectProxyConfig.LocalServicePorts:type_name -> hashicorp.consul.internal.service.ServicePort
+	26, // 1: hashicorp.consul.internal.service.ConnectProxyConfig.Config:type_name -> google.protobuf.Struct
 	1,  // 2: hashicorp.consul.internal.service.ConnectProxyConfig.Upstreams:type_name -> hashicorp.consul.internal.service.Upstream
-	16, // 3: hashicorp.consul.internal.service.ConnectProxyConfig.MeshGateway:type_name -> hashicorp.consul.internal.service.MeshGatewayConfig
-	14, // 4: hashicorp.consul.internal.service.ConnectProxyConfig.Expose:type_name -> hashicorp.consul.internal.service.ExposeConfig
-	17, // 5: hashicorp.consul.internal.service.ConnectProxyConfig.TransparentProxy:type_name -> hashicorp.consul.internal.service.TransparentProxyConfig
-	26, // 6: hashicorp.consul.internal.service.ConnectProxyConfig.EnvoyExtensions:type_name -> hashicorp.consul.internal.common.EnvoyExtension
-	18, // 7: hashicorp.consul.internal.service.ConnectProxyConfig.AccessLogs:type_name -> hashicorp.consul.internal.service.AccessLogsConfig
-	25, // 8: hashicorp.consul.internal.service.Upstream.Config:type_name -> google.protobuf.Struct
-	16, // 9: hashicorp.consul.internal.service.Upstream.MeshGateway:type_name -> hashicorp.consul.internal.service.MeshGatewayConfig
-	19, // 10: hashicorp.consul.internal.service.ServiceConnect.SidecarService:type_name -> hashicorp.consul.internal.service.ServiceDefinition
+	17, // 3: hashicorp.consul.internal.service.ConnectProxyConfig.MeshGateway:type_name -> hashicorp.consul.internal.service.MeshGatewayConfig
+	15, // 4: hashicorp.consul.internal.service.ConnectProxyConfig.Expose:type_name -> hashicorp.consul.internal.service.ExposeConfig
+	18, // 5: hashicorp.consul.internal.service.ConnectProxyConfig.TransparentProxy:type_name -> hashicorp.consul.internal.service.TransparentProxyConfig
+	27, // 6: hashicorp.consul.internal.service.ConnectProxyConfig.EnvoyExtensions:type_name -> hashicorp.consul.internal.common.EnvoyExtension
+	19, // 7: hashicorp.consul.internal.service.ConnectProxyConfig.AccessLogs:type_name -> hashicorp.consul.internal.service.AccessLogsConfig
+	26, // 8: hashicorp.consul.internal.service.Upstream.Config:type_name -> google.protobuf.Struct
+	17, // 9: hashicorp.consul.internal.service.Upstream.MeshGateway:type_name -> hashicorp.consul.internal.service.MeshGatewayConfig
+	20, // 10: hashicorp.consul.internal.service.ServiceConnect.SidecarService:type_name -> hashicorp.consul.internal.service.ServiceDefinition
 	13, // 11: hashicorp.consul.internal.service.ServiceConnect.PeerMeta:type_name -> hashicorp.consul.internal.service.PeeringServiceMeta
 	4,  // 12: hashicorp.consul.internal.service.ServiceAI.InferenceModel:type_name -> hashicorp.consul.internal.service.AIInferenceModel
 	6,  // 13: hashicorp.consul.internal.service.ServiceAI.MCPServer:type_name -> hashicorp.consul.internal.service.AIMCPServer
@@ -2173,24 +2245,25 @@ var file_private_pbservice_service_proto_depIdxs = []int32{
 	11, // 18: hashicorp.consul.internal.service.AIAgent.RateLimits:type_name -> hashicorp.consul.internal.service.AIAgentRateLimits
 	12, // 19: hashicorp.consul.internal.service.AIAgent.Interceptor:type_name -> hashicorp.consul.internal.service.AIAgentInterceptor
 	10, // 20: hashicorp.consul.internal.service.AIAgentMCP.HITL:type_name -> hashicorp.consul.internal.service.AIAgentMCPHITL
-	15, // 21: hashicorp.consul.internal.service.ExposeConfig.Paths:type_name -> hashicorp.consul.internal.service.ExposePath
-	23, // 22: hashicorp.consul.internal.service.ServiceDefinition.TaggedAddresses:type_name -> hashicorp.consul.internal.service.ServiceDefinition.TaggedAddressesEntry
-	24, // 23: hashicorp.consul.internal.service.ServiceDefinition.Meta:type_name -> hashicorp.consul.internal.service.ServiceDefinition.MetaEntry
-	27, // 24: hashicorp.consul.internal.service.ServiceDefinition.Check:type_name -> hashicorp.consul.internal.service.CheckType
-	27, // 25: hashicorp.consul.internal.service.ServiceDefinition.Checks:type_name -> hashicorp.consul.internal.service.CheckType
-	22, // 26: hashicorp.consul.internal.service.ServiceDefinition.Weights:type_name -> hashicorp.consul.internal.service.Weights
-	0,  // 27: hashicorp.consul.internal.service.ServiceDefinition.Proxy:type_name -> hashicorp.consul.internal.service.ConnectProxyConfig
-	28, // 28: hashicorp.consul.internal.service.ServiceDefinition.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
-	2,  // 29: hashicorp.consul.internal.service.ServiceDefinition.Connect:type_name -> hashicorp.consul.internal.service.ServiceConnect
-	29, // 30: hashicorp.consul.internal.service.ServiceDefinition.Locality:type_name -> hashicorp.consul.internal.common.Locality
-	20, // 31: hashicorp.consul.internal.service.ServiceDefinition.Ports:type_name -> hashicorp.consul.internal.service.ServicePort
-	3,  // 32: hashicorp.consul.internal.service.ServiceDefinition.AI:type_name -> hashicorp.consul.internal.service.ServiceAI
-	21, // 33: hashicorp.consul.internal.service.ServiceDefinition.TaggedAddressesEntry.value:type_name -> hashicorp.consul.internal.service.ServiceAddress
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	14, // 21: hashicorp.consul.internal.service.PeeringServiceMeta.Subsets:type_name -> hashicorp.consul.internal.service.PeeringServiceSubsetMeta
+	16, // 22: hashicorp.consul.internal.service.ExposeConfig.Paths:type_name -> hashicorp.consul.internal.service.ExposePath
+	24, // 23: hashicorp.consul.internal.service.ServiceDefinition.TaggedAddresses:type_name -> hashicorp.consul.internal.service.ServiceDefinition.TaggedAddressesEntry
+	25, // 24: hashicorp.consul.internal.service.ServiceDefinition.Meta:type_name -> hashicorp.consul.internal.service.ServiceDefinition.MetaEntry
+	28, // 25: hashicorp.consul.internal.service.ServiceDefinition.Check:type_name -> hashicorp.consul.internal.service.CheckType
+	28, // 26: hashicorp.consul.internal.service.ServiceDefinition.Checks:type_name -> hashicorp.consul.internal.service.CheckType
+	23, // 27: hashicorp.consul.internal.service.ServiceDefinition.Weights:type_name -> hashicorp.consul.internal.service.Weights
+	0,  // 28: hashicorp.consul.internal.service.ServiceDefinition.Proxy:type_name -> hashicorp.consul.internal.service.ConnectProxyConfig
+	29, // 29: hashicorp.consul.internal.service.ServiceDefinition.EnterpriseMeta:type_name -> hashicorp.consul.internal.common.EnterpriseMeta
+	2,  // 30: hashicorp.consul.internal.service.ServiceDefinition.Connect:type_name -> hashicorp.consul.internal.service.ServiceConnect
+	30, // 31: hashicorp.consul.internal.service.ServiceDefinition.Locality:type_name -> hashicorp.consul.internal.common.Locality
+	21, // 32: hashicorp.consul.internal.service.ServiceDefinition.Ports:type_name -> hashicorp.consul.internal.service.ServicePort
+	3,  // 33: hashicorp.consul.internal.service.ServiceDefinition.AI:type_name -> hashicorp.consul.internal.service.ServiceAI
+	22, // 34: hashicorp.consul.internal.service.ServiceDefinition.TaggedAddressesEntry.value:type_name -> hashicorp.consul.internal.service.ServiceAddress
+	35, // [35:35] is the sub-list for method output_type
+	35, // [35:35] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_private_pbservice_service_proto_init() }
@@ -2205,7 +2278,7 @@ func file_private_pbservice_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_private_pbservice_service_proto_rawDesc), len(file_private_pbservice_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

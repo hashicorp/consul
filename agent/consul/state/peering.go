@@ -9,8 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hashicorp/go-memdb"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
@@ -801,6 +802,9 @@ func exportedServicesForPeerTxn(
 
 		// namespaceDiscoChains provides a listing of all disco chain names for a particular partition+namespace pair.
 		namespaceDiscoChains = make(map[acl.EnterpriseMeta]map[string]struct{})
+
+		// requestedSubsets holds the subset names each exported service asks to advertise to this peer.
+		requestedSubsets = make(map[structs.ServiceName][]string)
 	)
 
 	// Helper function for inserting data and auto-creating maps.
@@ -838,6 +842,9 @@ func exportedServicesForPeerTxn(
 		// If this isn't a wildcard, we can simply add it to the list of services to watch and move to the next entry.
 		if svc.Name != structs.WildcardSpecifier {
 			exportedServices[svcName] = struct{}{}
+			for _, subset := range svc.Subsets {
+				requestedSubsets[svcName] = append(requestedSubsets[svcName], subset.Name)
+			}
 			continue
 		}
 
@@ -984,6 +991,15 @@ func exportedServicesForPeerTxn(
 				return nil
 			}
 		}
+
+		idx, subsets, err := advertisedSubsetsTxn(tx, ws, svc, requestedSubsets[svc])
+		if err != nil {
+			return fmt.Errorf("failed to resolve exported subsets for service %q: %w", svc, err)
+		}
+		if idx > maxIdx {
+			maxIdx = idx
+		}
+		info.Subsets = subsets
 
 		// We only need to populate the targets for replication purposes for L4 protocols, which
 		// do not ultimately get intercepted by the mesh gateways.

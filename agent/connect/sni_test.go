@@ -173,6 +173,11 @@ func TestPeeredServiceSNI(t *testing.T) {
 		PeeredServiceSNI("api", "billing", "", "webstuff", testTrustDomainSuffix1))
 }
 
+func TestPeeredServiceSubsetSNI(t *testing.T) {
+	require.Equal(t, "v2.api.billing.default.webstuff.external."+testTrustDomainSuffix1,
+		PeeredServiceSubsetSNI("v2", "api", "billing", "", "webstuff", testTrustDomainSuffix1))
+}
+
 func TestQuerySNI(t *testing.T) {
 	require.Equal(t, "magicquery.default.foo.query."+testTrustDomain1,
 		QuerySNI("magicquery", "foo", testTrustDomain1))

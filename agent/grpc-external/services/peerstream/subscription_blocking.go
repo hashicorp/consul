@@ -38,6 +38,13 @@ func (m *subscriptionManager) notifyExportedServicesForPeerID(ctx context.Contex
 			return nil, fmt.Errorf("failed to watch exported services for peer %q: %w", peerID, err)
 		}
 
+		if !m.peeringSubsetsEnabled(ws) {
+			for name, info := range list.DiscoChains {
+				info.Subsets = nil
+				list.DiscoChains[name] = info
+			}
+		}
+
 		return list, nil
 	}, subExportedServiceList, state.updateCh)
 }
