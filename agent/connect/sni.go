@@ -116,6 +116,13 @@ func PeeredServiceSNI(service, namespace, partition, peerName, trustDomain strin
 	return dotJoin(service, namespace, partition, peerName, external, trustDomain)
 }
 
+// PeeredServiceSubsetSNI is the SNI a peered consumer uses to reach one
+// advertised subset of an exported service: the subset name is prepended to
+// the service's PeeredServiceSNI.
+func PeeredServiceSubsetSNI(subset, service, namespace, partition, peerName, trustDomain string) string {
+	return subset + "." + PeeredServiceSNI(service, namespace, partition, peerName, trustDomain)
+}
+
 func dotJoin(parts ...string) string {
 	return strings.Join(parts, ".")
 }

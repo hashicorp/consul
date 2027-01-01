@@ -1165,6 +1165,10 @@ func (o *PeeringServiceMeta) DeepCopy() *PeeringServiceMeta {
 		cp.SpiffeID = make([]string, len(o.SpiffeID))
 		copy(cp.SpiffeID, o.SpiffeID)
 	}
+	if o.Subsets != nil {
+		cp.Subsets = make([]PeeringServiceSubsetMeta, len(o.Subsets))
+		copy(cp.Subsets, o.Subsets)
+	}
 	return &cp
 }
 

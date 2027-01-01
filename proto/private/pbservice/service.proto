@@ -318,6 +318,19 @@ message PeeringServiceMeta {
   repeated string SNI = 1;
   repeated string SpiffeID = 2;
   string Protocol = 3;
+  repeated PeeringServiceSubsetMeta Subsets = 4;
+}
+
+// PeeringServiceSubsetMeta is one subset an exporting peer advertises.
+//
+// mog annotation:
+//
+// target=github.com/hashicorp/consul/agent/structs.PeeringServiceSubsetMeta
+// output=service.gen.go
+// name=Structs
+message PeeringServiceSubsetMeta {
+  string Name = 1;
+  string SNI = 2;
 }
 
 // ExposeConfig describes HTTP paths to expose through Envoy outside of Connect.

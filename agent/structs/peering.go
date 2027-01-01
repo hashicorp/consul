@@ -3,6 +3,8 @@
 
 package structs
 
+import "slices"
+
 // PeeringToken identifies a peer in order for a connection to be established.
 type PeeringToken struct {
 	CA                    []string
@@ -47,6 +49,10 @@ type ExportedDiscoveryChainInfo struct {
 	//
 	// NOTE: this is only populated if Protocol=tcp.
 	TCPTargets []*DiscoveryTarget
+
+	// Subsets are the sorted, de-duplicated names of the service-resolver
+	// subsets advertised to the peer.
+	Subsets []string
 }
 
 func (i ExportedDiscoveryChainInfo) Equal(o ExportedDiscoveryChainInfo) bool {
@@ -54,6 +60,8 @@ func (i ExportedDiscoveryChainInfo) Equal(o ExportedDiscoveryChainInfo) bool {
 	case i.Protocol != o.Protocol:
 		return false
 	case len(i.TCPTargets) != len(o.TCPTargets):
+		return false
+	case !slices.Equal(i.Subsets, o.Subsets):
 		return false
 	}
 

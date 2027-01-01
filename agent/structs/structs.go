@@ -1484,6 +1484,29 @@ type PeeringServiceMeta struct {
 	SNI      []string `json:",omitempty"`
 	SpiffeID []string `json:",omitempty"`
 	Protocol string   `json:",omitempty"`
+
+	// Subsets are the service-resolver subsets the exporter advertises for
+	// this service, each with the SNI that addresses it.
+	Subsets []PeeringServiceSubsetMeta `json:",omitempty"`
+}
+
+// PeeringServiceSubsetMeta is one subset an exporting peer advertises.
+type PeeringServiceSubsetMeta struct {
+	Name string
+	SNI  string
+}
+
+// SNIForSubset returns the SNI that addresses the named advertised subset.
+func (m *PeeringServiceMeta) SNIForSubset(name string) (string, bool) {
+	if m == nil {
+		return "", false
+	}
+	for _, s := range m.Subsets {
+		if s.Name == name {
+			return s.SNI, true
+		}
+	}
+	return "", false
 }
 
 func (m *PeeringServiceMeta) PrimarySNI() string {

@@ -9,9 +9,10 @@ import (
 	"github.com/fullstorydev/grpchan/inprocgrpc"
 	middleware "github.com/grpc-ecosystem/go-grpc-middleware"
 	recovery "github.com/grpc-ecosystem/go-grpc-middleware/recovery"
-	"github.com/hashicorp/go-metrics"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
+
+	"github.com/hashicorp/go-metrics"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
@@ -390,6 +391,7 @@ func (s *Server) registerPeerStreamServer(config *Config, registrars ...grpc.Ser
 		ACLResolver:    s.ACLResolver,
 		Datacenter:     s.config.Datacenter,
 		ConnectEnabled: s.config.ConnectEnabled,
+		FeatureGates:   s.featureGateStore,
 		ForwardRPC: func(info structs.RPCInfo, fn func(*grpc.ClientConn) error) (bool, error) {
 			// Only forward the request if the dc in the request matches the server's datacenter.
 			if info.RequestDatacenter() != "" && info.RequestDatacenter() != config.Datacenter {
